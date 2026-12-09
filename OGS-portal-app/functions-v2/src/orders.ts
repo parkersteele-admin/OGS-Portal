@@ -5,6 +5,7 @@
  *   createOrder      → new draft (doc id = requestId)
  *   updateOrderDraft → re-prices a draft
  *   releaseOrder     → draft → new; assigns the OGS-xxxxx number
+ *   previewOrder     → read-only: the lines and totals createOrder would store
  *
  * Each validates the role claim (admin | staff), writes one event to
  * v2_orders/{id}/events/{requestId}, and is idempotent: a retry with the same
@@ -34,6 +35,7 @@ import {
   type OrderEvent,
   type OrderLine,
   type OrderMutationResponse,
+  type PreviewOrderResponse,
   type OrderTotals,
   type PricingCustomerPrice,
   type PricingProduct,
@@ -336,6 +338,29 @@ export const releaseOrder = onCall({ enforceAppCheck: ENFORCE_APP_CHECK }, async
     )
     return respond(orderId, { number, status: 'new', lines, totals }, false)
   })
+})
+
+// ── previewOrder (read-only) ─────────────────────────────────────────────────
+
+/**
+ * Prices a prospective order exactly as createOrder would, without writing.
+ * The order form shows these lines and totals, so the browser never computes
+ * a price or a total itself. Writes nothing, so it records no event.
+ */
+export const previewOrder = onCall({ enforceAppCheck: ENFORCE_APP_CHECK }, async (request): Promise<PreviewOrderResponse> => {
+  const actor = requireRole(request, ORDER_WRITERS)
+  const data = asRecord(request.data)
+  const customerId = requireId(data.customerId, 'customerId')
+  const locationId = requireId(data.locationId, 'locationId')
+  const requestedDate = optionalNullableDate(data.requestedDate, 'requestedDate') ?? null
+  const inputs = parseLines(data.lines)
+  return db.runTransaction(
+    async (tx) => {
+      const ctx = await loadPricingContext(tx, customerId, locationId, inputs)
+      return priceOrder(ctx, inputs, pricingDateFor(requestedDate), actor)
+    },
+    { readOnly: true },
+  )
 })
 
 /** Exported for tests. */

@@ -41,6 +41,11 @@ export interface Customer {
   /** Card and bank numbers are NEVER stored. */
   authorizationOnFile: boolean
   onboardingComplete: boolean
+  /**
+   * Free-text office notes. NOT in docs/ogs-v2-data-model.md: added because the
+   * customer form requires it (2026-12-09). Written only by saveCustomer.
+   */
+  notes: string | null
   createdAt: TimestampLike | null
   createdBy: string | null
   updatedAt: TimestampLike | null
@@ -254,8 +259,13 @@ export interface Order {
   billing: OrderBilling | null
 }
 
-// v2_orders/{orderId}/events/{id}
-export interface OrderEvent {
+/**
+ * One audit entry. Used for v2_orders/{id}/events (per the model) and, with
+ * the same shape, for v2_customers/{id}/events, v2_products/{id}/events and
+ * v2_assetTypes/{id}/events (status and price changes there must also be
+ * recorded as events). The doc id is the requestId of the change.
+ */
+export interface AuditEvent {
   type: string
   actorUid: string
   at: TimestampLike | null
@@ -263,6 +273,9 @@ export interface OrderEvent {
   after: Record<string, unknown> | null
   reason: string | null
 }
+
+// v2_orders/{orderId}/events/{id}
+export type OrderEvent = AuditEvent
 
 // ── v2_assetMovements/{id} (append-only ledger) ─────────────────────────────
 export const ASSET_MOVEMENT_REASONS = ['delivery', 'return', 'adjustment', 'opening_balance'] as const

@@ -13,6 +13,7 @@ import {
   assetBalanceConverter,
   assetMovementConverter,
   assetTypeConverter,
+  auditEventConverter,
   batchInvoiceConverter,
   billingBatchConverter,
   COLLECTIONS,
@@ -73,7 +74,9 @@ function build(fs: typeof import('firebase/firestore'), db: Firestore) {
     assetTypes: () => col(COLLECTIONS.assetTypes, assetTypeConverter),
     orders: () => col(COLLECTIONS.orders, orderConverter),
     order: (id: string) => doc(paths.order(id), orderConverter),
-    orderEvents: (orderId: string) => col(`${paths.order(orderId)}/${SUBCOLLECTIONS.events}`, orderEventConverter),
+    orderEvents: (orderId: string) => col(paths.orderEvents(orderId), orderEventConverter),
+    customerEvents: (customerId: string) => col(paths.customerEvents(customerId), auditEventConverter),
+    product: (id: string) => doc(paths.product(id), productConverter),
     assetMovements: () => col(COLLECTIONS.assetMovements, assetMovementConverter),
     assetBalances: () => col(COLLECTIONS.assetBalances, assetBalanceConverter),
     billingBatches: () => col(COLLECTIONS.billingBatches, billingBatchConverter),
@@ -82,6 +85,8 @@ function build(fs: typeof import('firebase/firestore'), db: Firestore) {
     messages: () => col(COLLECTIONS.messages, messageConverter),
   }
 }
+
+export type FirestoreClient = Awaited<ReturnType<typeof load>>
 
 export function firestoreClient() {
   ready ??= load()

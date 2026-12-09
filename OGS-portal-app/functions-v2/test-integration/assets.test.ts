@@ -110,6 +110,7 @@ describe('calculateRent', () => {
     await add('m1', 2, '2026-11-10', 'delivery') // Nov 10–30: 21 days × 2
     await add('m2', -1, '2026-11-20', 'return') // Nov 20–30: 11 days × −1
     await add('m3', 1, '2026-11-25', 'delivery', 'cage') // Nov 25–30: 6 days
+    await add('m4', 5, '2026-12-02', 'delivery') // after the period: ignored
 
     const res = await call<CalculateRentResponse>(
       'calculateRent',

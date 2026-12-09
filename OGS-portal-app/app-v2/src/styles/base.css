@@ -15,7 +15,7 @@ body {
 
 h1, h2, h3, p { margin: 0; }
 img, svg { display: block; }
-button, input { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 
 :focus-visible { outline: 2px solid var(--c-black); outline-offset: 2px; }
 
@@ -73,3 +73,17 @@ button, input { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Form fields (shared by sign-in and every form) */
+.field { display: grid; gap: var(--space-1); }
+.field__label { font-size: 0.875rem; font-weight: 600; }
+.field__input {
+  min-height: var(--tap); padding: 0 var(--space-3);
+  border: 1px solid #8a8a8a; border-radius: var(--radius-sm); background: var(--c-white);
+  font-size: 16px; /* prevents iOS zoom on focus */
+}
+.field__input:focus-visible { outline: 2px solid var(--c-black); outline-offset: 0; border-color: var(--c-black); }
+
+.form-msg { font-size: 0.875rem; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--c-surface-alt); }
+.form-msg--error { background: var(--c-danger-bg); color: var(--c-danger); }
+.form-msg--warn { background: var(--c-warn-bg); }

@@ -95,6 +95,9 @@ beforeEach(async () => {
     await db.doc('v2_customers/c1/contacts/k1').set({ name: 'Pat', email: 'pat@example.com' })
     await db.doc('v2_customers/c1/prices/p1').set({ unitPriceCents: 1000, effectiveFrom: '2026-01-01' })
     await db.doc('v2_customers/c1/documents/d1').set({ type: 'w9', status: 'signed' })
+    await db.doc('v2_customers/c1/events/ev1').set({ type: 'customer.status_changed', actorUid: 'u-staff' })
+    await db.doc('v2_products/x/events/ev1').set({ type: 'product.rate_changed', actorUid: 'u-admin' })
+    await db.doc('v2_assetTypes/x/events/ev1').set({ type: 'asset_type.rate_changed', actorUid: 'u-admin' })
     await db.doc('v2_billingBatches/b1/invoices/i1').set({ customerId: 'c1' })
     for (const col of READ_ONLY) await db.doc(`${col}/x`).set({ a: 1 })
     await db.doc('v2_roleChanges/r1').set({ a: 1 })
@@ -204,6 +207,7 @@ describe('v2_customers', () => {
       'v2_customers/c1/contacts/k1',
       'v2_customers/c1/prices/p1',
       'v2_customers/c1/documents/d1',
+      'v2_customers/c1/events/ev1',
     ]) {
       await assertSucceeds(staff().doc(path).get())
       await assertSucceeds(admin().doc(path).get())
@@ -222,6 +226,19 @@ describe('v2_customers', () => {
     await assertFails(staff().doc('v2_customers/c1/contacts/k1').update({ name: 'x' }))
     await assertFails(admin().doc('v2_customers/c1/prices/p1').update({ unitPriceCents: 1 }))
     await assertFails(admin().doc('v2_customers/c1/documents/d1').update({ status: 'sent' }))
+  })
+
+  it('customer events (status and price changes) are read-only and hidden from drivers', async () => {
+    await assertFails(driver().doc('v2_customers/c1/events/ev1').get())
+    await assertFails(admin().doc('v2_customers/c1/events/ev2').set({ type: 'customer.status_changed' }))
+    await assertFails(staff().doc('v2_customers/c1/events/ev1').update({ type: 'x' }))
+    await assertFails(admin().doc('v2_customers/c1/events/ev1').delete())
+  })
+
+  it('customer status, notes and delivery fee cannot be written by a client', async () => {
+    await assertFails(staff().doc('v2_customers/c1').update({ status: 'on_hold' }))
+    await assertFails(staff().doc('v2_customers/c1').update({ notes: 'x' }))
+    await assertFails(admin().doc('v2_customers/c1').update({ 'deliveryFee.amountCents': 1 }))
   })
 
   it('unknown customer subcollections are denied', async () => {
@@ -271,6 +288,15 @@ describe('function-only collections', () => {
       await assertFails(admin().doc(`${col}/x`).update({ a: 2 }))
       await assertFails(admin().doc(`${col}/x`).delete())
       await assertFails(staff().doc(`${col}/new`).set({ a: 1 }))
+    })
+  }
+
+  for (const col of ['v2_products', 'v2_assetTypes']) {
+    it(`${col}/{id}/events: staff read, drivers denied, no client writes`, async () => {
+      await assertSucceeds(staff().doc(`${col}/x/events/ev1`).get())
+      await assertFails(driver().doc(`${col}/x/events/ev1`).get())
+      await assertFails(admin().doc(`${col}/x/events/ev2`).set({ type: 'x' }))
+      await assertFails(admin().doc(`${col}/x/events/ev1`).delete())
     })
   }
 

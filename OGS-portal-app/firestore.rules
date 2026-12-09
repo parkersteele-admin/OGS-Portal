@@ -544,15 +544,24 @@ service cloud.firestore {
         allow create, delete: if false;
       }
 
-      // contacts, prices, documents (and anything added later): read-only.
+      // contacts, prices, documents, events (status/price/contact/location
+      // changes, written by the customer callables): read-only.
       match /{sub}/{subId} {
-        allow read: if isAppStaff() && sub in ['contacts', 'prices', 'documents'];
+        allow read: if isAppStaff() && sub in ['contacts', 'prices', 'documents', 'events'];
         allow write: if false;
       }
     }
 
-    match /v2_products/{id}       { allow read: if isAppStaff(); allow write: if false; }
-    match /v2_assetTypes/{id}     { allow read: if isAppStaff(); allow write: if false; }
+    match /v2_products/{id} {
+      allow read: if isAppStaff();
+      allow write: if false;
+      match /events/{eventId} { allow read: if isAppStaff(); allow write: if false; }
+    }
+    match /v2_assetTypes/{id} {
+      allow read: if isAppStaff();
+      allow write: if false;
+      match /events/{eventId} { allow read: if isAppStaff(); allow write: if false; }
+    }
     match /v2_assetMovements/{id} { allow read: if isAppStaff(); allow write: if false; }
     match /v2_assetBalances/{id}  { allow read: if isAppStaff(); allow write: if false; }
     match /v2_messages/{id}       { allow read: if isAppStaff(); allow write: if false; }

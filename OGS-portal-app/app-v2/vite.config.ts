@@ -42,11 +42,18 @@ export default defineConfig(({ command, mode }) => {
     build: {
       target: 'es2022',
       sourcemap: true,
+      // firebase-firestore (~560 kB, 165 kB gzip) is the full SDK, needed for live
+      // onSnapshot; it loads only when a data screen opens, never on the first screen.
+      chunkSizeWarningLimit: 600,
       rollupOptions: {
         output: {
           // Long-lived vendor chunks: app deploys do not bust their cache on warm loads.
           manualChunks(id: string) {
             if (!id.includes('node_modules')) return undefined
+            // Firestore and Functions load on demand (lib/firestore.ts, lib/functions.ts), so
+            // keep them out of the first-screen chunk (app + App Check + Auth).
+            if (/\/@firebase\/(firestore|webchannel-wrapper)\//.test(id) || id.includes('/firebase/firestore/')) return 'firebase-firestore'
+            if (id.includes('/@firebase/functions/') || id.includes('/firebase/functions/')) return 'firebase-functions'
             if (id.includes('/firebase/') || id.includes('/@firebase/')) return 'firebase'
             if (/\/node_modules\/(react|react-dom|react-router|scheduler)\//.test(id)) return 'react'
             return undefined

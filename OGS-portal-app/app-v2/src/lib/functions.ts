@@ -3,6 +3,16 @@
  * firebase/functions into the first bundle; the SDK loads on first call.
  */
 import type {
+  ListAppUsersResponse,
+  PreviewOrderRequest,
+  PreviewOrderResponse,
+  SaveAssetTypeRequest,
+  SaveContactRequest,
+  SaveCustomerRequest,
+  SaveLocationRequest,
+  SaveProductRequest,
+  SaveResponse,
+  SetCustomerPriceRequest,
   CalculateRentRequest,
   CalculateRentResponse,
   CreateOrderRequest,
@@ -81,3 +91,20 @@ export const rebuildAssetBalances = (input: RebuildAssetBalancesRequest = {}) =>
 // Rent preview (admin/staff, read-only).
 export const calculateRent = (input: CalculateRentRequest) =>
   invoke<CalculateRentRequest, CalculateRentResponse>('calculateRent', input)
+
+/** Read-only server pricing for the order form: the exact lines and totals createOrder would store. */
+export const previewOrder = (input: PreviewOrderRequest) => invoke<PreviewOrderRequest, PreviewOrderResponse>('previewOrder', input)
+
+// Customers (admin/staff). Each change writes an event on the customer.
+export const saveCustomer = (input: SaveCustomerRequest) => invoke<SaveCustomerRequest, SaveResponse>('saveCustomer', input)
+export const saveContact = (input: SaveContactRequest) => invoke<SaveContactRequest, SaveResponse>('saveContact', input)
+export const saveLocation = (input: SaveLocationRequest) => invoke<SaveLocationRequest, SaveResponse>('saveLocation', input)
+export const setCustomerPrice = (input: SetCustomerPriceRequest) =>
+  invoke<SetCustomerPriceRequest, SaveResponse>('setCustomerPrice', input)
+
+// Catalog (admin).
+export const saveProduct = (input: SaveProductRequest) => invoke<SaveProductRequest, SaveResponse>('saveProduct', input)
+export const saveAssetType = (input: SaveAssetTypeRequest) => invoke<SaveAssetTypeRequest, SaveResponse>('saveAssetType', input)
+
+// Users with an app role (admin/staff), for pickers and timelines.
+export const listAppUsers = () => invoke<Record<string, never>, ListAppUsersResponse>('listAppUsers', {})

@@ -125,13 +125,22 @@ app-v2 resolves `@ogs/shared` through a Vite alias and a tsconfig path. Cloud Fu
 | --- | --- | --- | --- |
 | `v2_orders` | admin, staff; a driver only where `schedule.assignedUid == uid` | admin/staff: **drafts only**, and only `customerId, locationId, requestedDate, fulfilledBy, lines, status, source`, with status staying `draft` | `createOrder`, `updateOrderDraft`, `releaseOrder` |
 | `v2_orders/*/events` | admin, staff | none | every order callable (doc id = `requestId`) |
-| `v2_customers` + `contacts`, `prices`, `documents` | admin, staff | none | (future customer callables) |
-| `v2_customers/*/locations` | admin, staff | admin/staff: `deliveryNotes` only (≤ 2000 chars) | |
+| `v2_customers` + `contacts`, `prices`, `documents`, `events` | admin, staff | none | `saveCustomer`, `saveContact`, `saveLocation`, `setCustomerPrice` (each appends to `v2_customers/{id}/events`) |
+| `v2_customers/*/locations` | admin, staff | admin/staff: `deliveryNotes` only (≤ 2000 chars) | `saveLocation` |
 | `v2_assetMovements` (ledger) | admin, staff | none | `recordAssetMovement`, `writeAssetMovement` (delivery completion) |
 | `v2_assetBalances` | admin, staff | none | the `onAssetMovementCreated` trigger, `rebuildAssetBalances` |
-| `v2_products`, `v2_assetTypes`, `v2_billingBatches` (+`invoices`), `v2_messages`, `v2_integrations`, `v2_counters` | admin, staff | none | functions only |
+| `v2_products`, `v2_assetTypes` (+`events`) | admin, staff | none | `saveProduct`, `saveAssetType` (admin; append to `{id}/events`) |
+| `v2_billingBatches` (+`invoices`), `v2_messages`, `v2_integrations`, `v2_counters` | admin, staff | none | functions only |
 
 A driver sees a customer's name and address through the order's `customerSnapshot`, never by reading `v2_customers`.
+
+### Additions to the data model (2026-12-09)
+
+- `Customer.notes` (string or null): the customer form requires notes; written only by `saveCustomer`.
+- `events` subcollections on `v2_customers`, `v2_products` and `v2_assetTypes`, with the same shape as order events (`type, actorUid, at, before, after, reason`). The model requires status and price changes to be recorded as events but defines only order events.
+- `previewOrder` (read-only callable): the order form shows the server's lines and totals, so the browser never prices anything.
+- `listAppUsers` (admin/staff): users with an `appRole`, for the account-owner picker and timelines.
+- Product `qboItemId` is unique (enforced by `saveProduct`), because it identifies the delivery-fee line.
 
 ### Callable conventions
 

@@ -24,6 +24,7 @@ import type {
   Message,
   Order,
   OrderEvent,
+  AuditEvent,
   Product,
   QboIntegration,
   WithId,
@@ -64,6 +65,7 @@ export const productConverter = makeConverter<Product>()
 export const assetTypeConverter = makeConverter<AssetType>()
 export const orderConverter = makeConverter<Order>()
 export const orderEventConverter = makeConverter<OrderEvent>()
+export const auditEventConverter = makeConverter<AuditEvent>()
 export const assetMovementConverter = makeConverter<AssetMovement>()
 export const assetBalanceConverter = makeConverter<AssetBalance>()
 export const billingBatchConverter = makeConverter<BillingBatch>()

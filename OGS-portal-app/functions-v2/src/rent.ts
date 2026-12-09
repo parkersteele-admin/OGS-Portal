@@ -25,11 +25,9 @@ export async function calculateRentForCustomer(
   periodStart: BusinessDate,
   periodEnd: BusinessDate,
 ): Promise<CalculateRentResponse> {
-  const ledger = await db
-    .collection(COLLECTIONS.assetMovements)
-    .where('customerId', '==', customerId)
-    .where('businessDate', '<=', periodEnd)
-    .get()
+  // Equality on customerId only: adding a businessDate range would need a
+  // composite index. computeRent ignores movements after periodEnd.
+  const ledger = await db.collection(COLLECTIONS.assetMovements).where('customerId', '==', customerId).get()
   const movements = ledger.docs.map((d) => d.data() as AssetMovement)
 
   const typeIds = [...new Set(movements.map((m) => m.assetTypeId))]

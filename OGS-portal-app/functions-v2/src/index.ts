@@ -6,6 +6,9 @@
 import './runtime'
 
 export { setUserRole } from './setUserRole'
-export { createOrder, updateOrderDraft, releaseOrder } from './orders'
+export { createOrder, updateOrderDraft, releaseOrder, previewOrder } from './orders'
 export { recordAssetMovement, onAssetMovementCreated, rebuildAssetBalances } from './assets'
 export { calculateRent } from './rent'
+export { saveCustomer, saveContact, saveLocation, setCustomerPrice } from './customers'
+export { saveProduct, saveAssetType } from './catalog'
+export { listAppUsers } from './users'

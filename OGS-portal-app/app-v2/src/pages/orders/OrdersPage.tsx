@@ -1,14 +1,21 @@
-import { EmptyState } from '../../components/states/states'
-import { OrdersIcon } from '../../shell/icons'
-import { PageHeader } from '../../shell/PageHeader'
+import { Route, Routes } from 'react-router'
+import { useSignedInUser } from '../../auth/authContext'
+import { PermissionDenied } from '../../components/states/states'
+import OrderDetail from './OrderDetail'
+import { OrderEditRoute, OrderNewRoute } from './OrderFormRoutes'
+import OrderQueue from './OrderQueue'
 
+/** Orders is the landing section. Office roles get the full queue; drivers see orders assigned to them. */
 export default function OrdersPage() {
+  const { role } = useSignedInUser()
+  const office = role === 'admin' || role === 'staff'
+  const officeOnly = (el: React.ReactElement) => (office ? el : <PermissionDenied />)
   return (
-    <>
-      <PageHeader title="Orders" subtitle="Open, scheduled and delivered orders" />
-      <EmptyState icon={OrdersIcon} title="No orders yet">
-        <p>Orders will appear here once order entry and the 2026 QuickBooks import are connected.</p>
-      </EmptyState>
-    </>
+    <Routes>
+      <Route index element={<OrderQueue />} />
+      <Route path="new" element={officeOnly(<OrderNewRoute />)} />
+      <Route path=":orderId" element={<OrderDetail />} />
+      <Route path=":orderId/edit" element={officeOnly(<OrderEditRoute />)} />
+    </Routes>
   )
 }

@@ -36,6 +36,11 @@ export const paths = {
   price: (customerId: string, productId: string) =>
     `${COLLECTIONS.customers}/${customerId}/${SUBCOLLECTIONS.prices}/${productId}`,
   documents: (customerId: string) => `${COLLECTIONS.customers}/${customerId}/${SUBCOLLECTIONS.documents}`,
+  contact: (customerId: string, contactId: string) =>
+    `${COLLECTIONS.customers}/${customerId}/${SUBCOLLECTIONS.contacts}/${contactId}`,
+  customerEvents: (customerId: string) => `${COLLECTIONS.customers}/${customerId}/${SUBCOLLECTIONS.events}`,
+  productEvents: (productId: string) => `${COLLECTIONS.products}/${productId}/${SUBCOLLECTIONS.events}`,
+  assetTypeEvents: (assetTypeId: string) => `${COLLECTIONS.assetTypes}/${assetTypeId}/${SUBCOLLECTIONS.events}`,
   product: (productId: string) => `${COLLECTIONS.products}/${productId}`,
   assetType: (assetTypeId: string) => `${COLLECTIONS.assetTypes}/${assetTypeId}`,
   order: (orderId: string) => `${COLLECTIONS.orders}/${orderId}`,

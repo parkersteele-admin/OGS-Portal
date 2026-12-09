@@ -100,6 +100,7 @@ export async function seedCatalog(opts: { deliveryFee?: boolean } = {}): Promise
     deliveryFee: { enabled: fee, amountCents: 3450, qboItemId: 'qbo-fee' },
     authorizationOnFile: false,
     onboardingComplete: true,
+    notes: null,
     createdAt: null,
     createdBy: null,
     updatedAt: null,

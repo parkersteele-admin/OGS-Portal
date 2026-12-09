@@ -6,7 +6,24 @@ describe('every v2 function deploys to us-east5', () => {
 
   it('exports the expected functions', () => {
     expect(entries.map(([k]) => k).sort()).toEqual(
-      ['calculateRent', 'createOrder', 'onAssetMovementCreated', 'rebuildAssetBalances', 'recordAssetMovement', 'releaseOrder', 'setUserRole', 'updateOrderDraft'],
+      [
+        'calculateRent',
+        'createOrder',
+        'listAppUsers',
+        'onAssetMovementCreated',
+        'previewOrder',
+        'rebuildAssetBalances',
+        'recordAssetMovement',
+        'releaseOrder',
+        'saveAssetType',
+        'saveContact',
+        'saveCustomer',
+        'saveLocation',
+        'saveProduct',
+        'setCustomerPrice',
+        'setUserRole',
+        'updateOrderDraft',
+      ],
     )
   })
 
