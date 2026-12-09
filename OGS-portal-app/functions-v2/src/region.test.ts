@@ -35,8 +35,11 @@ describe('every v2 function deploys to us-east5', () => {
     )
   })
 
-  it.each(entries)('%s is in us-east5 (never us-central1, where the legacy functions live)', (_name, fn) => {
+  // Cloud Scheduler is not offered in us-east5, so scheduled functions run in us-east4.
+  const SCHEDULED_IN_US_EAST4 = new Set(['confirmationSweep'])
+
+  it.each(entries)('%s is in us-east5 (never us-central1, where the legacy functions live)', (name, fn) => {
     const endpoint = (fn as unknown as { __endpoint: { region?: string[] } }).__endpoint
-    expect(endpoint.region).toEqual(['us-east5'])
+    expect(endpoint.region).toEqual([SCHEDULED_IN_US_EAST4.has(name) ? 'us-east4' : 'us-east5'])
   })
 })

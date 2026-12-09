@@ -259,7 +259,8 @@ export async function runConfirmationSweep(nowMs: number = Date.now()): Promise<
 }
 
 export const confirmationSweep = onSchedule(
-  { schedule: 'every 60 minutes', timeZone: 'America/New_York', secrets: EMAIL_SECRETS, retryCount: 0 },
+  // Cloud Scheduler is not available in us-east5, so this one function runs in us-east4.
+  { region: 'us-east4', schedule: 'every 60 minutes', timeZone: 'America/New_York', secrets: EMAIL_SECRETS, retryCount: 0 },
   async () => {
     const r = await runConfirmationSweep()
     logger.info('confirmation sweep', { reminded: r.reminded.length, flagged: r.flagged.length, retried: r.retried })
