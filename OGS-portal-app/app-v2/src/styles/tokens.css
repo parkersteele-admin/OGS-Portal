@@ -1,0 +1,38 @@
+/* Brand: black/white base, orange accent. #FF6B1A is 2.85:1 on white, so it
+   is used for fills/indicators with black text (7.4:1), never as text on white. */
+:root {
+  --c-black: #000000;
+  --c-white: #ffffff;
+  --c-accent: #ff6b1a;
+  --c-accent-strong: #e65a0c;
+  --c-ink: #0a0a0a;
+  --c-ink-muted: #5c5c5c;
+  --c-line: #e4e4e4;
+  --c-surface: #ffffff;
+  --c-surface-alt: #f6f6f6;
+  --c-nav: #000000;
+  --c-nav-ink: #b8b8b8;
+  --c-nav-ink-active: #ffffff;
+  --c-danger: #b42318;
+  --c-danger-bg: #fef3f2;
+  --c-warn-bg: #fff4ec;
+
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --radius: 10px;
+  --radius-sm: 6px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  --tap: 48px;
+  --topbar-h: 52px;
+  --tabbar-h: 64px;
+  --sidebar-w: 232px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-top: env(safe-area-inset-top, 0px);
+}

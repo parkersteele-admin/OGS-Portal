@@ -4,6 +4,18 @@ on:
   push:
     branches:
       - main
+    # v2-only changes deploy through deploy-v2.yml (branch v2), not here.
+    paths-ignore:
+      - 'OGS-portal-app/app-v2/**'
+      - 'OGS-portal-app/functions-v2/**'
+      - 'OGS-portal-app/packages/**'
+      - '.github/workflows/deploy-v2.yml'
+      - '.github/workflows/ci-v2.yml'
+
+# Serialise with deploy-v2.yml so two deploys never hit the project at once.
+concurrency:
+  group: firebase-deploy-ogs-portal
+  cancel-in-progress: false
 
 jobs:
   deploy:
@@ -171,15 +183,16 @@ jobs:
       - name: Install Firebase CLI
         run: npm install -g firebase-tools
 
-      - name: Deploy to Firebase Hosting live channel
+      - name: Deploy to Firebase Hosting live channel (legacy site)
         working-directory: OGS-portal-app
         run: |
           if [ -n "$FIREBASE_CLI_TOKEN" ]; then
-            firebase deploy --only hosting --project "$FIREBASE_PROJECT_ID" --token "$FIREBASE_CLI_TOKEN" --non-interactive
+            firebase deploy --only hosting:legacy --project "$FIREBASE_PROJECT_ID" --token "$FIREBASE_CLI_TOKEN" --non-interactive
           else
-            firebase deploy --only hosting --project "$FIREBASE_PROJECT_ID" --non-interactive
+            firebase deploy --only hosting:legacy --project "$FIREBASE_PROJECT_ID" --non-interactive
           fi
 
+      # Deletes only the fixed names below, in us-central1 (none exist in the v2 codebase).
       - name: Delete removed legacy functions (non-interactive)
         working-directory: OGS-portal-app
         run: |
@@ -203,15 +216,20 @@ jobs:
             fi
           done
 
-      - name: Deploy Firebase Functions
+      # Scoped to the "legacy" codebase and deliberately WITHOUT --force: if a
+      # deploy would delete any function, the CLI stops instead of deleting it.
+      # v2 functions live in the "v2" codebase (us-east5) and are never touched here.
+      - name: Deploy Firebase Functions (legacy codebase)
         working-directory: OGS-portal-app
         run: |
           if [ -n "$FIREBASE_CLI_TOKEN" ]; then
-            firebase deploy --only functions --project "$FIREBASE_PROJECT_ID" --token "$FIREBASE_CLI_TOKEN" --non-interactive --force
+            firebase deploy --only functions:legacy --project "$FIREBASE_PROJECT_ID" --token "$FIREBASE_CLI_TOKEN" --non-interactive
           else
-            firebase deploy --only functions --project "$FIREBASE_PROJECT_ID" --non-interactive --force
+            firebase deploy --only functions:legacy --project "$FIREBASE_PROJECT_ID" --non-interactive
           fi
 
+      # firestore.rules is shared by both apps (it holds the v2 helpers and the
+      # v2_* block too) and is deployed only by this workflow, from main.
       - name: Deploy Firestore security rules
         working-directory: OGS-portal-app
         run: |

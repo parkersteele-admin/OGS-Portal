@@ -1,0 +1,11 @@
+rules_version = '2';
+// Integration-test emulator only (firebase.test.json). The functions under
+// test use the Admin SDK, which bypasses rules; the real rules are
+// ../storage.rules, covered by test-rules/storageRules.test.ts.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

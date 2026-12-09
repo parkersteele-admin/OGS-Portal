@@ -33,3 +33,6 @@ dist-ssr
 
 # Emulator data exports
 emulator-data/
+
+# Cleanup archives contain customer PII — never commit
+scripts/archive/

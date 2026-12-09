@@ -1,5 +1,17 @@
 {
   "projects": {
     "default": "ogs-portal"
+  },
+  "targets": {
+    "ogs-portal": {
+      "hosting": {
+        "legacy": [
+          "ogs-portal"
+        ],
+        "v2": [
+          "ogs-app-v2"
+        ]
+      }
+    }
   }
 }
