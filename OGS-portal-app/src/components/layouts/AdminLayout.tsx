@@ -9,7 +9,7 @@ import { ADMIN_SIDEBAR_GROUPS, ADMIN_SIDEBAR_OVERVIEW_ITEMS } from './adminSideb
 import './Layout.css'
 
 const MOBILE_ITEMS: MobileNavItem[] = [
-  { to: '/admin/dashboard',         label: 'Dashboard',   icon: '⊞' },
+  { to: '/admin/dashboard/overview', label: 'Dashboard',   icon: '⊞' },
   { to: '/admin/crm/customers',     label: 'Customers',   icon: '◇' },
   { to: '/admin/ops/dashboard',     label: 'Operations',  icon: '⊞' },
   { to: '/admin/ops/dispatch',      label: 'Dispatch',    icon: '⊕' },

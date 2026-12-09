@@ -67,6 +67,8 @@
   flex-shrink: 0;
 }
 
+.dm-mobile-tabs { display: none; }
+
 /* ── Rush badge ──────────────────────────────────────────────────────────────── */
 
 .dm-rush-badge {
@@ -573,12 +575,65 @@
 /* ── Mobile adjustments ──────────────────────────────────────────────────────── */
 
 @media (max-width: 767px) {
-  .dm-left {
-    width: 280px;
-  }
-
   .dm-page {
-    /* On mobile, account for the bottom nav bar (60px) */
+    /* Keep the run board between the app header and mobile navigation. */
     height: calc(100dvh - 56px - 60px);
   }
+
+  .dm-topbar { height: auto; min-height: 52px; flex-wrap: wrap; gap: 8px; padding: 8px 12px; }
+  .dm-topbar__left { flex: 1 1 100%; gap: 10px; }
+  .dm-topbar__back { min-height: 42px; padding: 0 12px; }
+  .dm-topbar__title { font-size: 14px; }
+  .dm-topbar__actions { width: 100%; justify-content: flex-end; flex-wrap: wrap; }
+  .dm-topbar__actions .btn { min-height: 44px; }
+
+  .dm-mobile-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    flex-shrink: 0;
+    margin: 8px 12px;
+    padding: 4px;
+    border: 1px solid #e5e9ef;
+    border-radius: 10px;
+    background: #fff;
+  }
+
+  .dm-mobile-tabs button {
+    min-height: 42px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: #66768a;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .dm-mobile-tabs button.is-active { background: #fff0e6; color: #b94a0c; }
+
+  .dm-body { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+  .dm-left { width: 100%; min-width: 0; border-right: 0; }
+  .dm-right { display: none; position: absolute; inset: 0; z-index: 1; }
+  .dm-body--mobile-map .dm-left { display: none; }
+  .dm-body--mobile-map .dm-right { display: block; }
+  .dm-run-header { padding: 12px 14px; }
+  .dm-stop-list { flex: 1 1 auto; padding: 8px 0; }
+  .dm-stop-item { min-height: 62px; padding: 12px 14px; }
+  .dm-stop-icon { width: 28px; height: 28px; }
+  .dm-stop-item__actions .btn { min-height: 46px; width: 100%; }
+  .dm-feed-header, .dm-feed { display: none; }
+
+  .dm-run-select { align-items: stretch; padding: 24px 16px; text-align: left; }
+  .dm-run-select__title { font-size: 24px; }
+  .dm-run-select__sub { line-height: 1.45; }
+  .dm-run-select__list { max-width: none; gap: 10px; }
+  .dm-run-select__item { min-height: 72px; padding: 16px; border-radius: 12px; }
+
+  .dm-overlay { align-items: flex-end; padding: 0; }
+  .dm-modal { max-width: none; max-height: 92dvh; border-radius: 16px 16px 0 0; }
+  .dm-modal__header { padding: 14px 16px; }
+  .dm-modal__close { display: grid; width: 44px; height: 44px; place-items: center; }
+  .dm-modal__search { min-height: 48px; font-size: 16px; }
+  .dm-modal__footer { padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)); }
 }

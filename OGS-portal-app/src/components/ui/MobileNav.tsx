@@ -18,12 +18,12 @@ interface MobileNavProps {
 
 const ROLE_PRIMARY_TABS: Record<Exclude<UserRole, 'customer' | 'owner' | 'manager' | 'billing' | 'delivery' | 'viewer'>, [MobileNavItem, MobileNavItem, MobileNavItem]> = {
   admin: [
-    { label: 'Home', to: '/admin/dashboard', icon: '⌂' },
-    { label: 'Customers', to: '/admin/crm/customers', icon: '◈' },
     { label: 'Orders', to: '/admin/ops/orders', icon: '≡' },
+    { label: 'Customers', to: '/admin/crm/customers', icon: '◈' },
+    { label: 'Dispatch', to: '/admin/ops/dispatch', icon: '⌖' },
   ],
   sales: [
-    { label: 'Home', to: '/crm/dashboard', icon: '⌂' },
+    { label: 'Orders', to: '/ops/orders', icon: '≡' },
     { label: 'Customers', to: '/crm/customers', icon: '◈' },
     { label: 'Quotes', to: '/crm/quotes', icon: '◫' },
   ],

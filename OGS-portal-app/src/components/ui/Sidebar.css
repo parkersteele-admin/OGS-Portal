@@ -235,3 +235,50 @@ li.sidebar__section-label:first-child {
   color: var(--color-brand);
   flex-shrink: 0;
 }
+
+/* OGS navigation refresh */
+.sidebar {
+  flex-basis: 248px;
+  width: 248px;
+  min-width: 248px;
+  max-width: 248px;
+  background: #0a1b33;
+  border-right: 1px solid #203854;
+  box-shadow: 2px 0 14px rgb(10 27 51 / 7%);
+}
+
+.sidebar__logo-bar {
+  min-height: 76px;
+  padding: 16px 22px;
+  border-bottom-color: #203854;
+}
+
+.sidebar__logo-image { width: 184px; }
+.sidebar__portal-label { padding: 20px 20px 8px; color: #a1b3c8; letter-spacing: .12em; }
+.sidebar__nav { padding: 10px 10px 18px; }
+.sidebar__section-label { padding: 18px 12px 7px; color: #91a5bd; letter-spacing: .12em; }
+.sidebar__section-toggle { padding: 18px 12px 7px; color: #91a5bd; letter-spacing: .12em; }
+.sidebar__link {
+  min-height: 44px;
+  margin: 2px 0;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 9px;
+  color: #d4deea;
+  font-size: 14px;
+  font-weight: 500;
+}
+.sidebar__link:hover { background: #142b48; color: #fff; }
+.sidebar__link--active {
+  background: #ff6b1a;
+  color: #fff;
+  box-shadow: 0 4px 12px rgb(255 107 26 / 20%);
+}
+.sidebar__link--active:hover { background: #f06011; color: #fff; }
+.sidebar__icon { width: 20px; height: 20px; }
+
+@media (max-width: 767px) {
+  .sidebar { width: min(84vw, 300px); min-width: 0; max-width: none; }
+  .sidebar__logo-bar { min-height: 72px; padding: 14px 18px; }
+  .sidebar__logo-image { width: 158px; max-width: 100%; }
+}

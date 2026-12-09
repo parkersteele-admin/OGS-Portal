@@ -42,7 +42,7 @@ interface QuickTile {
 const ROLE_ORDER: OgsRole[] = ['admin', 'sales', 'dispatch', 'driver']
 
 const ROLE_HOME_PATH: Record<OgsRole, string> = {
-	admin: '/admin/dashboard',
+	admin: '/admin/ops/orders',
 	sales: '/crm/dashboard',
 	dispatch: '/ops/dispatch',
 	driver: '/driver/schedule',
@@ -55,14 +55,14 @@ const ROLE_TILES: Record<OgsRole, QuickTile[]> = {
 		{ label: 'New Order', sub: 'Create and assign order', icon: ClipboardList, to: '/admin/ops/orders?new=1' },
 		{ label: 'Dispatch Board', sub: 'Assign routes', icon: Truck, to: '/admin/ops/dispatch' },
 		{ label: 'Billing', sub: 'Review invoices', icon: FileStack, to: '/admin/ops/billing' },
-		{ label: 'KPI Snapshot', sub: 'View performance trends', icon: BarChart2, to: '/admin/dashboard' },
+		{ label: 'KPI Snapshot', sub: 'View performance trends', icon: BarChart2, to: '/admin/dashboard/overview' },
 		{ label: 'Manage Pricing', sub: 'Update product tags', icon: Tag, to: '/admin/pricing' },
 	],
 	sales: [
 		{ label: 'New Lead', sub: 'Create new opportunity', icon: UserPlus, to: '/crm/leads', primary: true },
 		{ label: 'New Quote', sub: 'Build and send quote', icon: FileText, to: '/crm/quotes/new' },
 		{ label: 'New Order', sub: 'Create and assign order', icon: ClipboardList, to: '/ops/orders?new=1' },
-		{ label: 'Send Estimate', sub: 'From an existing order', icon: Send, to: '/ops/orders' },
+		{ label: 'Send Estimate', sub: 'From an existing order', icon: Send, to: '/ops/orders/manage' },
 	],
 	dispatch: [
 		{ label: 'View Dispatch Board', sub: 'Track and manage routes', icon: Map, to: '/ops/dispatch', primary: true },
@@ -78,7 +78,7 @@ const ROLE_TILES: Record<OgsRole, QuickTile[]> = {
 
 const ROLE_MORE_ITEMS: Record<OgsRole, MobileNavItem[]> = {
 	admin: [
-		{ label: 'Dashboard', to: '/admin/dashboard', icon: '⌂' },
+		{ label: 'Dashboard', to: '/admin/dashboard/overview', icon: '⌂' },
 		{ label: 'Customers', to: '/admin/crm/customers', icon: '◈' },
 		{ label: 'Quotes', to: '/admin/crm/quotes', icon: '◫' },
 		{ label: 'Operations', to: '/admin/ops/dispatch', icon: '△' },

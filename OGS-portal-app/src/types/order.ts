@@ -165,6 +165,8 @@ export interface Order {
   runStopId?: string
   requestedAt: Timestamp
   createdAt?: Timestamp
+  /** Customer or account manager's preferred delivery date, before dispatch schedules it. */
+  requestedDeliveryDate?: Timestamp
   scheduledAt?: Timestamp
   /** QB invoice number entered by admin when marking invoice sent. */
   qbInvoiceNumber?: string | null

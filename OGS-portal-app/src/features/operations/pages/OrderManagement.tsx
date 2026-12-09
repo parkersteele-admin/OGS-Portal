@@ -15,6 +15,7 @@ import { useState, useEffect, useRef, useMemo } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { Check, CheckCircle, DollarSign, Eye, FileText, Pencil, Send, Truck, XCircle, type LucideIcon } from 'lucide-react'
 import {
+  Timestamp,
   onSnapshot,
   query,
   orderBy,
@@ -180,6 +181,12 @@ function getAdminStatusOptions(status: OrderStatus): Array<{ value: AdminOverrid
   })
 
   return options
+}
+
+function defaultLocationIdFor(customer: Customer): string {
+  return customer.locations?.find((location) => location.id === customer.defaultLocationId)?.id
+    ?? customer.locations?.[0]?.id
+    ?? ''
 }
 
 const TIER_LABELS: Record<DeliveryTier, string> = {
@@ -367,6 +374,7 @@ function OrderDetailSheet({
   onBillingStatusUpdated,
 }: OrderDetailSheetProps) {
   const { isAdmin, user, realUser } = useAuth()
+  const orderLocation = customer?.locations?.find((item) => item.id === order.locationId)
   const canCancel = canTransition(order.status, 'cancelled')
   const canEdit = isAdmin || order.status === 'pending' || order.status === 'scheduled'
   const [billingBusy, setBillingBusy] = useState(false)
@@ -531,10 +539,20 @@ function OrderDetailSheet({
           <span>Customer</span>
           <strong>{customer?.name ?? '—'}</strong>
         </div>
+        {order.locationName && (
+          <div className="om-sheet__row">
+            <span>Delivery location</span>
+            <strong>{orderLocation?.name ?? order.locationName}</strong>
+          </div>
+        )}
         <div className="om-sheet__row">
           <span>Address</span>
           <strong>
-            {customer
+            {orderLocation
+              ? `${orderLocation.shipToAddress.line1}, ${orderLocation.shipToAddress.city}, ${orderLocation.shipToAddress.state} ${orderLocation.shipToAddress.zip}`
+              : order.locationId
+              ? 'Address for this location is not available'
+              : customer
               ? `${customer.address}, ${customer.city}, ${customer.state} ${customer.zip}`
               : '—'}
           </strong>
@@ -548,8 +566,8 @@ function OrderDetailSheet({
           <StatusBadge order={order} />
         </div>
         <div className="om-sheet__row">
-          <span>Scheduled</span>
-          <strong>{fmtDate(order.scheduledAt)}</strong>
+          <span>{order.scheduledAt ? 'Scheduled' : 'Requested delivery'}</span>
+          <strong>{fmtDate(order.scheduledAt ?? order.requestedDeliveryDate)}</strong>
         </div>
         <div className="om-sheet__row">
           <span>Total</span>
@@ -557,6 +575,25 @@ function OrderDetailSheet({
         </div>
 
         {order.notes && <p className="om-sheet__notes">{order.notes}</p>}
+
+        {order.status === 'delivered' && (
+          <section className="om-sheet__evidence" aria-label="Delivery evidence">
+            <h3>Delivery evidence</h3>
+            {order.signedByName && <p><span>Received by</span><strong>{order.signedByName}</strong></p>}
+            {order.signedAt && <p><span>Signed</span><strong>{fmtDateTime(order.signedAt)}</strong></p>}
+            {order.deliveryNotes && <p><span>Driver notes</span><strong>{order.deliveryNotes}</strong></p>}
+            {order.signatureUrl && (
+              <a className="om-sheet__evidence-link" href={order.signatureUrl} target="_blank" rel="noopener noreferrer">
+                <img src={order.signatureUrl} alt="Delivery signature" />
+                <span>View signature</span>
+              </a>
+            )}
+            {order.billOfLadingUrl && (
+              <a className="om-sheet__document-link" href={order.billOfLadingUrl} target="_blank" rel="noopener noreferrer">Open bill of lading</a>
+            )}
+            {!order.signatureUrl && !order.billOfLadingUrl && <p className="om-panel__hint">No signature or bill of lading was attached to this delivery.</p>}
+          </section>
+        )}
 
         {isAdmin && normalizedStatus === 'delivered' && (
           <button
@@ -696,6 +733,7 @@ function OrderDetailPanel({
   const { isAdmin, user, realUser } = useAuth()
   const opsBase  = location.pathname.startsWith('/admin') ? '/admin/ops' : '/ops'
   const isAdminView = location.pathname.startsWith('/admin')
+  const orderLocation = customer?.locations?.find((item) => item.id === order.locationId)
   const [invoice, setInvoice] = useState<Invoice | null>(null)
   const [showInvoiceDetail, setShowInvoiceDetail] = useState(false)
   const [generatingInvoice, setGeneratingInvoice] = useState(false)
@@ -763,6 +801,8 @@ function OrderDetailPanel({
   }
   if (order.scheduledAt) {
     timeline.push({ label: 'Scheduled', time: fmtDate(order.scheduledAt) })
+  } else if (order.requestedDeliveryDate) {
+    timeline.push({ label: 'Requested delivery', time: fmtDate(order.requestedDeliveryDate) })
   }
   if (
     order.status === 'assigned' ||
@@ -974,10 +1014,20 @@ function OrderDetailPanel({
               <span className="om-panel__label">Customer</span>
               <span className="om-panel__val">{customer?.name ?? '—'}</span>
             </div>
+            {order.locationName && (
+              <div className="om-panel__row">
+                <span className="om-panel__label">Delivery location</span>
+                <span className="om-panel__val">{orderLocation?.name ?? order.locationName}</span>
+              </div>
+            )}
             <div className="om-panel__row">
               <span className="om-panel__label">Address</span>
               <span className="om-panel__val">
-                {customer
+                {orderLocation
+                  ? `${orderLocation.shipToAddress.line1}, ${orderLocation.shipToAddress.city}, ${orderLocation.shipToAddress.state} ${orderLocation.shipToAddress.zip}`
+                  : order.locationId
+                  ? 'Address for this location is not available'
+                  : customer
                   ? `${customer.address}, ${customer.city}, ${customer.state} ${customer.zip}`
                   : '—'}
               </span>
@@ -1586,9 +1636,10 @@ function CreateOrderModal({ initialCustomerId, initialLineItems, convertingQuote
   const [customerSearch, setCustomerSearch] = useState('')
   const [showCustomerDropdown, setShowCustomerDropdown] = useState(false)
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null)
+  const [selectedLocationId, setSelectedLocationId] = useState('')
   const [tier, setTier] = useState<DeliveryTier>('standard')
   const [notes, setNotes] = useState('')
-  const [scheduledDate, setScheduledDate] = useState(() => {
+  const [requestedDate, setRequestedDate] = useState(() => {
     const d = new Date()
     d.setDate(d.getDate() + 1)
     return d.toISOString().slice(0, 10)
@@ -1598,6 +1649,7 @@ function CreateOrderModal({ initialCustomerId, initialLineItems, convertingQuote
   const [applySalesTax, setApplySalesTax] = useState(false)
   const [salesTaxRatePercent, setSalesTaxRatePercent] = useState('0.00')
   const customerInputRef = useRef<HTMLInputElement>(null)
+  const customerDropdownRef = useRef<HTMLDivElement>(null)
   const backdrop = useBackdropClose(onClose)
 
   // Load products on mount
@@ -1622,6 +1674,7 @@ function CreateOrderModal({ initialCustomerId, initialLineItems, convertingQuote
       const customer = customers.find((c) => c.id === initialCustomerId)
       if (customer) {
         setSelectedCustomer(customer)
+        setSelectedLocationId(defaultLocationIdFor(customer))
         setCustomerSearch('')
         setShowCustomerDropdown(false)
       }
@@ -1640,6 +1693,18 @@ function CreateOrderModal({ initialCustomerId, initialLineItems, convertingQuote
       )
       .slice(0, 8)
   }, [customers, customerSearch])
+
+  const selectedLocation = useMemo(
+    () => selectedCustomer?.locations?.find((location) => location.id === selectedLocationId),
+    [selectedCustomer, selectedLocationId],
+  )
+
+  function chooseCustomer(customer: Customer) {
+    setSelectedCustomer(customer)
+    setSelectedLocationId(defaultLocationIdFor(customer))
+    setCustomerSearch('')
+    setShowCustomerDropdown(false)
+  }
 
   const pricedLineItems = useMemo(
     () => lineItems.filter((item) => item.productId && item.quantity > 0 && item.unitPrice >= 0),
@@ -1688,6 +1753,9 @@ function CreateOrderModal({ initialCustomerId, initialLineItems, convertingQuote
     e.preventDefault()
     if (submitting) return
     if (!selectedCustomer) return setError('Please select a customer.')
+    if ((selectedCustomer.locations?.length ?? 0) > 0 && !selectedLocation) {
+      return setError('Please select a delivery location.')
+    }
 
     const eligibleItems = quoteLineItems.filter(
       (item) => item.productId && item.quantity > 0 && item.productId !== 'delivery' && item.productId !== 'rental',
@@ -1737,6 +1805,8 @@ function CreateOrderModal({ initialCustomerId, initialLineItems, convertingQuote
       const orderId = await createOrder(
         {
           customerId: selectedCustomer.id,
+          locationId: selectedLocation?.id,
+          locationName: selectedLocation?.name,
           productId: primary.productId,
           quantity: primary.quantity,
           deliveryTier: tier,
@@ -1771,8 +1841,8 @@ function CreateOrderModal({ initialCustomerId, initialLineItems, convertingQuote
           addedAt: addOnAddedAt,
         })),
         notes: notes || undefined,
-        scheduledAt: scheduledDate
-          ? (new Date(scheduledDate) as unknown as Order['scheduledAt'])
+        requestedDeliveryDate: requestedDate
+          ? Timestamp.fromDate(new Date(`${requestedDate}T12:00:00`))
           : undefined,
       })
 
@@ -1801,6 +1871,7 @@ function CreateOrderModal({ initialCustomerId, initialLineItems, convertingQuote
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-label="Create order"
+        aria-modal="true"
       >
         <div className="om-modal__header">
           <h2 className="om-modal__title">Create Order</h2>
@@ -1828,12 +1899,14 @@ function CreateOrderModal({ initialCustomerId, initialLineItems, convertingQuote
                 onChange={(e) => {
                   setCustomerSearch(e.target.value)
                   setSelectedCustomer(null)
+                  setSelectedLocationId('')
                   setShowCustomerDropdown(true)
                 }}
                 onFocus={() => setShowCustomerDropdown(true)}
-                onBlur={() =>
+                onBlur={(event) => {
+                  if (event.relatedTarget instanceof Node && customerDropdownRef.current?.contains(event.relatedTarget)) return
                   setTimeout(() => setShowCustomerDropdown(false), 150)
-                }
+                }}
                 autoComplete="off"
               />
               {selectedCustomer && (
@@ -1842,6 +1915,7 @@ function CreateOrderModal({ initialCustomerId, initialLineItems, convertingQuote
                   className="om-typeahead__clear"
                   onClick={() => {
                     setSelectedCustomer(null)
+                    setSelectedLocationId('')
                     setCustomerSearch('')
                     customerInputRef.current?.focus()
                   }}
@@ -1850,36 +1924,53 @@ function CreateOrderModal({ initialCustomerId, initialLineItems, convertingQuote
                 </button>
               )}
               {showCustomerDropdown && !selectedCustomer && (
-                <div className="om-typeahead__dropdown">
+                <div ref={customerDropdownRef} className="om-typeahead__dropdown" role="listbox" aria-label="Customers">
                   {filteredCustomers.length === 0 && (
                     <div className="om-typeahead__empty">No customers found</div>
                   )}
                   {filteredCustomers.map((c) => (
-                    <div
+                    <button
+                      type="button"
                       key={c.id}
                       className="om-typeahead__item"
-                      onMouseDown={() => {
-                        setSelectedCustomer(c)
-                        setCustomerSearch('')
-                        setShowCustomerDropdown(false)
-                      }}
+                      role="option"
+                      aria-selected={false}
+                      onClick={() => chooseCustomer(c)}
                     >
                       <div className="om-typeahead__item-name">{c.name}</div>
                       <div className="om-typeahead__item-meta">
                         {c.city}, {c.state}
                       </div>
-                    </div>
+                    </button>
                   ))}
                 </div>
               )}
             </div>
             {selectedCustomer && (
               <div className="om-field__hint">
-                {selectedCustomer.address}, {selectedCustomer.city},{' '}
-                {selectedCustomer.state} {selectedCustomer.zip}
+                {selectedLocation
+                  ? `${selectedLocation.name} · ${selectedLocation.shipToAddress.line1}, ${selectedLocation.shipToAddress.city}, ${selectedLocation.shipToAddress.state} ${selectedLocation.shipToAddress.zip}`
+                  : `${selectedCustomer.address}, ${selectedCustomer.city}, ${selectedCustomer.state} ${selectedCustomer.zip}`}
               </div>
             )}
           </div>
+
+          {selectedCustomer?.locations && selectedCustomer.locations.length > 0 && (
+            <div className="om-field">
+              <label className="om-field__label" htmlFor="create-location">Delivery Location *</label>
+              <select
+                id="create-location"
+                className="om-select"
+                value={selectedLocationId}
+                onChange={(event) => setSelectedLocationId(event.target.value)}
+                required
+              >
+                {selectedCustomer.locations.map((location) => (
+                  <option key={location.id} value={location.id}>{location.name}</option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {/* Delivery tier */}
           <div className="om-field">
@@ -1898,14 +1989,14 @@ function CreateOrderModal({ initialCustomerId, initialLineItems, convertingQuote
             </select>
           </div>
 
-          {/* Scheduled date */}
+          {/* Requested date; dispatch assigns the actual scheduled date later. */}
           <div className="om-field">
             <Input
-              label="Scheduled Date"
+              label="Requested Delivery Date"
               id="create-date"
               type="date"
-              value={scheduledDate}
-              onChange={(e) => setScheduledDate(e.target.value)}
+              value={requestedDate}
+              onChange={(e) => setRequestedDate(e.target.value)}
               min={new Date().toISOString().slice(0, 10)}
             />
           </div>
@@ -2766,7 +2857,7 @@ export default function OrderManagement() {
                   <th className="om-table__th">Customer</th>
                   <th className="om-table__th">Product / Qty</th>
                   <th className="om-table__th">Tier</th>
-                  <th className="om-table__th">Scheduled</th>
+                  <th className="om-table__th">Delivery date</th>
                   <th className="om-table__th">Status</th>
                   <th className="om-table__th om-table__th--right">Total</th>
                   <th className="om-table__th om-table__th--actions">Actions</th>
@@ -2839,7 +2930,7 @@ export default function OrderManagement() {
                       </td>
 
                       <td className="om-table__td">
-                        {fmtDate(order.scheduledAt)}
+                        {fmtDate(order.scheduledAt ?? order.requestedDeliveryDate)}
                       </td>
 
                       <td className="om-table__td">

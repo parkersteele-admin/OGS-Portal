@@ -29,6 +29,7 @@ import {
   RunSummaryPage,
   RunsPage,
 } from '../../features/operations'
+import OrdersWorkspacePage from '../../features/operations/pages/OrdersWorkspacePage'
 import {
   CompanyProfilePage,
   CustomerLayout,
@@ -220,7 +221,8 @@ export const AppRouter: React.FC = () => (
       >
         <Route index element={<Navigate to="dashboard" replace />} />
         <Route path="dashboard" element={<OpsDashboardPage />} />
-        <Route path="orders" element={<OpsOrdersPage />} />
+        <Route path="orders" element={<ProtectedRoute role={['admin', 'dispatch', 'sales']}><OrdersWorkspacePage /></ProtectedRoute>} />
+        <Route path="orders/manage" element={<OpsOrdersPage />} />
         <Route path="runs" element={<RunsPage />} />
         <Route path="runs/recurring" element={<RecurringRunsPage />} />
         <Route path="runs/new" element={<RunBuilder />} />
@@ -290,7 +292,8 @@ export const AppRouter: React.FC = () => (
         }
       >
         <Route index element={<Navigate to="dashboard" replace />} />
-        <Route path="dashboard" element={<AdminDashboard />} />
+        <Route path="dashboard" element={<OrdersWorkspacePage />} />
+        <Route path="dashboard/overview" element={<AdminDashboard />} />
         <Route path="users" element={<UserManagement />} />
         <Route path="pricing" element={<PriceList />} />
         <Route path="delivery-settings" element={<DeliverySettingsPage />} />
@@ -314,7 +317,8 @@ export const AppRouter: React.FC = () => (
         {/* Ops pages inside AdminLayout */}
         <Route path="ops" element={<Navigate to="dashboard" replace />} />
         <Route path="ops/dashboard"                    element={<OpsDashboardPage />} />
-        <Route path="ops/orders"                       element={<OpsOrdersPage />} />
+        <Route path="ops/orders"                       element={<OrdersWorkspacePage />} />
+        <Route path="ops/orders/manage"                element={<OpsOrdersPage />} />
         <Route path="ops/runs"                         element={<RunsPage />} />
         <Route path="ops/runs/recurring"               element={<RecurringRunsPage />} />
         <Route path="ops/runs/new"                     element={<RunBuilder />} />

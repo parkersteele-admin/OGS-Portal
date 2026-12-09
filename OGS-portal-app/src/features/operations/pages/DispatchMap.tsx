@@ -526,6 +526,7 @@ export default function DispatchMapPage() {
   const location = useLocation()
   const navigate = useNavigate()
   const opsBase = location.pathname.startsWith('/admin') ? '/admin/ops' : '/ops'
+  const [mobileView, setMobileView] = useState<'stops' | 'map'>('stops')
 
   // runId priority: URL param → location state → null (show selector)
   const [runId, setRunId] = useState<string | null>(
@@ -812,13 +813,18 @@ export default function DispatchMapPage() {
         </div>
       </div>
 
+      <div className="dm-mobile-tabs" role="tablist" aria-label="Dispatch view">
+        <button type="button" role="tab" aria-selected={mobileView === 'stops'} className={mobileView === 'stops' ? 'is-active' : ''} onClick={() => setMobileView('stops')}>Stops</button>
+        <button type="button" role="tab" aria-selected={mobileView === 'map'} className={mobileView === 'map' ? 'is-active' : ''} onClick={() => setMobileView('map')}>Map</button>
+      </div>
+
       {/* ── Body ── */}
       {loading ? (
         <div className="dm-loading">Loading run…</div>
       ) : !run ? (
         <div className="dm-loading">Run not found.</div>
       ) : (
-        <div className="dm-body">
+        <div className={`dm-body${mobileView === 'map' ? ' dm-body--mobile-map' : ''}`}>
           {/* Left panel */}
           <div className="dm-left">
             {/* Run header */}

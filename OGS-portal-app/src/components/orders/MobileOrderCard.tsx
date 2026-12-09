@@ -45,7 +45,9 @@ function fmtCurrency(n: number) {
 }
 
 function fmtDate(order: Order): string {
-  const ts = order.scheduledAt ?? order.deliveredAt ?? order.requestedAt
+  const ts = order.status === 'delivered'
+    ? order.deliveredAt ?? order.scheduledAt ?? order.requestedDeliveryDate ?? order.requestedAt
+    : order.scheduledAt ?? order.requestedDeliveryDate ?? order.requestedAt
   if (!ts?.toDate) return '—'
   return ts.toDate().toLocaleDateString('en-US', {
     month: 'short',

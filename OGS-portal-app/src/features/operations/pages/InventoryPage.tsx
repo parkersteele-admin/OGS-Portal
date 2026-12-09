@@ -1,243 +1,172 @@
-/**
- * src/features/operations/pages/InventoryPage.tsx
- * BEM prefix: inv-
- *
- * Warehouse inventory overview at /ops/inventory.
- *
- * Shows a real-time summary of cylinder stock:
- *   - Status breakdown cards (Available, On Truck, Deployed, Returned, Inspection)
- *   - Gas-type grid (count of available cylinders per gas type)
- *   - Inspection alerts (cylinders overdue or due in 30 days)
- *   - Quick links to /ops/tanks for detailed cylinder management
- */
-
-import { useState, useEffect, useMemo } from 'react'
-import { useNavigate, useLocation } from 'react-router-dom'
-import { onSnapshot, query, orderBy } from 'firebase/firestore'
-import { tanksCol } from '../../../lib/firestore'
+import { useEffect, useMemo, useState } from 'react'
+import { documentId, getDocs, onSnapshot, orderBy, query, where } from 'firebase/firestore'
+import { AlertTriangle, ArrowRight, Box, ClipboardList, Search, Truck, Warehouse } from 'lucide-react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { customersCol, tanksCol } from '../../../lib/firestore'
 import { getTanksDueForInspection } from '../../../services/tankService'
-import { Button } from '../../../components/ui/Button'
+import type { Customer } from '../../../types/customer'
 import type { Tank, TankStatus } from '../../../types/tank'
 import './InventoryPage.css'
 
-// ── Constants ────────────────────────────────────────────────────────────────────
+type InventoryFilter = 'all' | 'available' | 'deployed' | 'on_truck' | 'attention'
 
-const STATUS_LABELS: Record<TankStatus, string> = {
-  available:  'Available',
-  on_truck:   'On Truck',
-  deployed:   'Deployed',
-  returned:   'Returned',
-  inspection: 'Inspection',
+const STATUS: Record<TankStatus, string> = {
+  available: 'In warehouse', on_truck: 'On truck', deployed: 'With customer', returned: 'Returned', inspection: 'Inspection',
 }
 
-const STATUS_COLORS: Record<TankStatus, string> = {
-  available:  '#16a34a',
-  on_truck:   'var(--color-brand)',
-  deployed:   '#2563eb',
-  returned:   '#7c3aed',
-  inspection: '#ef4444',
+const FILTERS: Array<{ id: InventoryFilter; label: string }> = [
+  { id: 'all', label: 'All assets' },
+  { id: 'available', label: 'In warehouse' },
+  { id: 'deployed', label: 'With customers' },
+  { id: 'on_truck', label: 'On trucks' },
+  { id: 'attention', label: 'Needs attention' },
+]
+
+function formatDate(value?: { toDate?: () => Date } | null): string {
+  if (!value?.toDate) return 'Inspection date not set'
+  return value.toDate().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
-const ALL_STATUSES: TankStatus[] = ['available', 'on_truck', 'deployed', 'returned', 'inspection']
-
-// ── Helpers ─────────────────────────────────────────────────────────────────────
-
-function fmtDate(ts: { toDate?: () => Date } | null | undefined): string {
-  if (!ts?.toDate) return '—'
-  return ts.toDate().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+function needsInspection(tank: Tank, dueIds: Set<string>): boolean {
+  return tank.status === 'inspection' || dueIds.has(tank.id)
 }
 
-function capitalize(s: string) {
-  return s.charAt(0).toUpperCase() + s.slice(1)
+function matchesFilter(tank: Tank, filter: InventoryFilter, dueIds: Set<string>): boolean {
+  if (filter === 'all') return true
+  if (filter === 'attention') return needsInspection(tank, dueIds)
+  if (filter === 'deployed') return tank.status === 'deployed'
+  return tank.status === filter
 }
-
-// ── Component ──────────────────────────────────────────────────────────────────
 
 export default function InventoryPage() {
   const navigate = useNavigate()
   const location = useLocation()
-  const opsBase  = location.pathname.startsWith('/admin') ? '/admin/ops' : '/ops'
+  const opsBase = location.pathname.startsWith('/admin') ? '/admin/ops' : '/ops'
   const [tanks, setTanks] = useState<Tank[]>([])
-  const [inspectionDue, setInspectionDue] = useState<Tank[]>([])
+  const [customers, setCustomers] = useState<Record<string, Customer>>({})
+  const [dueIds, setDueIds] = useState<Set<string>>(new Set())
+  const [filter, setFilter] = useState<InventoryFilter>('all')
+  const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
 
-  // Real-time tank snapshot
+  useEffect(() => onSnapshot(query(tanksCol, orderBy('gasType')), (snapshot) => {
+    setTanks(snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id }) as Tank))
+    setLoading(false)
+  }, () => setLoading(false)), [])
+
   useEffect(() => {
-    const unsub = onSnapshot(
-      query(tanksCol, orderBy('gasType')),
-      (snap) => {
-        setTanks(snap.docs.map((d) => ({ ...d.data(), id: d.id }) as Tank))
-        setLoading(false)
-      },
-    )
-    return unsub
+    let active = true
+    void getTanksDueForInspection(30)
+      .then((items) => { if (active) setDueIds(new Set(items.map((tank) => tank.id))) })
+      .catch(() => { if (active) setDueIds(new Set()) })
+    return () => { active = false }
   }, [])
 
-  // Inspection alerts (due within 30 days)
+  const assignedIds = useMemo(() => [...new Set(tanks.map((tank) => tank.customerId).filter((id) => id && id !== 'WAREHOUSE'))], [tanks])
   useEffect(() => {
-    getTanksDueForInspection(30)
-      .then(setInspectionDue)
-      .catch(() => {})
-  }, [])
-
-  // Status counts
-  const statusCounts = useMemo(() => {
-    const counts: Record<TankStatus, number> = {
-      available: 0, on_truck: 0, deployed: 0, returned: 0, inspection: 0,
-    }
-    tanks.forEach((t) => { counts[t.status]++ })
-    return counts
-  }, [tanks])
-
-  // Available cylinders by gas type
-  const availableByGas = useMemo(() => {
-    const map: Record<string, number> = {}
-    tanks
-      .filter((t) => t.status === 'available')
-      .forEach((t) => {
-        const key = t.gasType
-        map[key] = (map[key] ?? 0) + 1
+    let active = true
+    if (!assignedIds.length) { setCustomers({}); return }
+    const batches = Array.from({ length: Math.ceil(assignedIds.length / 30) }, (_, index) => assignedIds.slice(index * 30, index * 30 + 30))
+    void Promise.all(batches.map((batch) => getDocs(query(customersCol, where(documentId(), 'in', batch)))))
+      .then((snapshots) => {
+        if (!active) return
+        const next: Record<string, Customer> = {}
+        snapshots.forEach((snapshot) => snapshot.docs.forEach((doc) => { next[doc.id] = { ...doc.data(), id: doc.id } as Customer }))
+        setCustomers(next)
       })
-    return Object.entries(map).sort((a, b) => b[1] - a[1])
-  }, [tanks])
+      .catch(() => { if (active) setCustomers({}) })
+    return () => { active = false }
+  }, [assignedIds])
 
-  // Low stock: gas types with < 3 available
-  const lowStock = availableByGas.filter(([, count]) => count < 3)
+  const counts = useMemo(() => ({
+    all: tanks.length,
+    available: tanks.filter((tank) => tank.status === 'available').length,
+    deployed: tanks.filter((tank) => tank.status === 'deployed').length,
+    on_truck: tanks.filter((tank) => tank.status === 'on_truck').length,
+    attention: tanks.filter((tank) => needsInspection(tank, dueIds)).length,
+  }), [tanks, dueIds])
+
+  const visibleTanks = useMemo(() => {
+    const term = search.trim().toLowerCase()
+    return tanks.filter((tank) => {
+      if (!matchesFilter(tank, filter, dueIds)) return false
+      if (!term) return true
+      const customer = customers[tank.customerId]
+      return [tank.serialNumber, tank.gasType, tank.sizeLabel, tank.driverName, customer?.name]
+        .some((value) => value?.toLowerCase().includes(term))
+    })
+  }, [tanks, filter, dueIds, search, customers])
+
+  const openTank = (tank: Tank) => navigate(`${opsBase}/tanks`, { state: { highlightId: tank.id } })
 
   return (
-    <div className="inv-page">
-      {/* Header */}
-      <div className="inv-header">
-        <div className="inv-header__left">
-          <h1 className="inv-header__title">Inventory</h1>
-          {!loading && (
-            <span className="inv-header__meta">{tanks.length} cylinders total</span>
-          )}
+    <main className="inventory-hub">
+      <header className="inventory-hub__header">
+        <div>
+          <p className="inventory-hub__eyebrow">Equipment and stock</p>
+          <h1>Inventory</h1>
+          <p className="inventory-hub__intro">Find every cylinder and see where it is right now.</p>
         </div>
-        <div className="inv-header__actions">
-          <Button size="sm" onClick={() => navigate(`${opsBase}/tanks`)}>
-            Manage Cylinders
-          </Button>
-        </div>
-      </div>
+        <button className="inventory-hub__manage" onClick={() => navigate(`${opsBase}/tanks`)}>
+          <ClipboardList size={17} /> <span>Manage assets</span><ArrowRight size={16} />
+        </button>
+      </header>
 
-      {/* Status summary cards */}
-      <section>
-        <h2 className="inv-section-title">By Status</h2>
-        <div className="inv-status-grid">
-          {ALL_STATUSES.map((status) => (
-            <button
-              key={status}
-              className="inv-status-card"
-              style={{ '--status-color': STATUS_COLORS[status] } as React.CSSProperties}
-              onClick={() => navigate(`${opsBase}/tanks`, { state: { filterStatus: status } })}
-            >
-              <div className="inv-status-card__count">
-                {loading ? '—' : statusCounts[status]}
-              </div>
-              <div className="inv-status-card__label">{STATUS_LABELS[status]}</div>
-            </button>
-          ))}
+      <section className="inventory-hub__summary" aria-label="Inventory summary">
+        <div className="inventory-hub__total">
+          <span className="inventory-hub__total-icon"><Box size={20} /></span>
+          <div><span>Total cylinders</span><strong>{loading ? '—' : counts.all}</strong></div>
+          <span className="inventory-hub__total-note">Tracked assets</span>
         </div>
+        <button className="inventory-hub__metric" onClick={() => setFilter('available')}>
+          <span className="inventory-hub__metric-icon inventory-hub__metric-icon--warehouse"><Warehouse size={18} /></span>
+          <span>In warehouse</span><strong>{loading ? '—' : counts.available}</strong>
+        </button>
+        <button className="inventory-hub__metric" onClick={() => setFilter('deployed')}>
+          <span className="inventory-hub__metric-icon inventory-hub__metric-icon--customer"><Box size={18} /></span>
+          <span>With customers</span><strong>{loading ? '—' : counts.deployed}</strong>
+        </button>
+        <button className="inventory-hub__metric" onClick={() => setFilter('on_truck')}>
+          <span className="inventory-hub__metric-icon inventory-hub__metric-icon--truck"><Truck size={18} /></span>
+          <span>On trucks</span><strong>{loading ? '—' : counts.on_truck}</strong>
+        </button>
+        <button className={`inventory-hub__metric ${counts.attention ? 'inventory-hub__metric--alert' : ''}`} onClick={() => setFilter('attention')}>
+          <span className="inventory-hub__metric-icon inventory-hub__metric-icon--alert"><AlertTriangle size={18} /></span>
+          <span>Needs attention</span><strong>{loading ? '—' : counts.attention}</strong>
+        </button>
       </section>
 
-      {/* Available by gas type */}
-      <section>
-        <div className="inv-section-header">
-          <h2 className="inv-section-title">Available Stock by Gas Type</h2>
-          {lowStock.length > 0 && (
-            <span className="inv-low-stock-badge">
-              {lowStock.length} low stock
-            </span>
-          )}
+      <section className="inventory-hub__assets">
+        <div className="inventory-hub__list-header">
+          <div><h2>Asset list</h2><span>{loading ? 'Loading assets…' : `${visibleTanks.length} ${visibleTanks.length === 1 ? 'cylinder' : 'cylinders'}`}</span></div>
+          <label className="inventory-hub__search"><Search size={17} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search serial, gas, customer" /></label>
         </div>
-        {loading ? (
-          <div className="inv-empty">Loading…</div>
-        ) : availableByGas.length === 0 ? (
-          <div className="inv-empty">No available cylinders in warehouse.</div>
+        <div className="inventory-hub__filters" role="tablist" aria-label="Filter assets">
+          {FILTERS.map(({ id, label }) => <button key={id} type="button" role="tab" aria-selected={filter === id} className={filter === id ? 'is-active' : ''} onClick={() => setFilter(id)}>{label}<span>{counts[id]}</span></button>)}
+        </div>
+
+        {loading ? <div className="inventory-hub__empty">Loading assets…</div> : visibleTanks.length === 0 ? (
+          <div className="inventory-hub__empty"><Box size={28} /><strong>No assets found</strong><span>Try a different filter or search term.</span></div>
         ) : (
-          <div className="inv-gas-grid">
-            {availableByGas.map(([gasType, count]) => {
-              const isLow = count < 3
+          <div className="inventory-hub__list">
+            {visibleTanks.map((tank) => {
+              const alert = needsInspection(tank, dueIds)
+              const customer = customers[tank.customerId]
               return (
-                <div
-                  key={gasType}
-                  className={`inv-gas-card ${isLow ? 'inv-gas-card--low' : ''}`}
-                >
-                  <div className="inv-gas-card__count">{count}</div>
-                  <div className="inv-gas-card__label">{capitalize(gasType)}</div>
-                  {isLow && <div className="inv-gas-card__alert">Low stock</div>}
-                </div>
+                <button type="button" className="inventory-asset" key={tank.id} onClick={() => openTank(tank)}>
+                  <span className="inventory-asset__mark"><Box size={19} /></span>
+                  <span className="inventory-asset__identity"><strong>{tank.serialNumber || 'Unnumbered cylinder'}</strong><span>{tank.gasType} <i>·</i> {tank.sizeLabel}</span></span>
+                  <span className="inventory-asset__assignment"><small>Current location</small><strong>{customer?.name ?? (tank.status === 'on_truck' ? tank.driverName || 'On delivery truck' : tank.customerId === 'WAREHOUSE' ? 'Warehouse' : tank.customerId ? 'Assigned customer' : 'Unassigned')}</strong></span>
+                  <span className={`inventory-asset__status inventory-asset__status--${alert ? 'attention' : tank.status}`}>{alert ? 'Needs attention' : STATUS[tank.status]}</span>
+                  <span className="inventory-asset__inspection"><small>Next inspection</small><strong>{formatDate(tank.nextInspectionDate)}</strong></span>
+                  <ArrowRight className="inventory-asset__arrow" size={18} />
+                </button>
               )
             })}
           </div>
         )}
+        <footer className="inventory-hub__footer">Select an asset to view its history, update its status, or assign it to a customer.</footer>
       </section>
-
-      {/* Inspection alerts */}
-      <section>
-        <div className="inv-section-header">
-          <h2 className="inv-section-title">Inspection Alerts</h2>
-          <span className="inv-section-sub">
-            Cylinders overdue or due within 30 days
-          </span>
-        </div>
-        {inspectionDue.length === 0 ? (
-          <div className="inv-empty inv-empty--success">
-            No cylinders overdue for inspection.
-          </div>
-        ) : (
-          <div className="inv-inspection-table-wrap">
-            <table className="inv-table">
-              <thead>
-                <tr>
-                  <th className="inv-th">Serial #</th>
-                  <th className="inv-th">Gas Type</th>
-                  <th className="inv-th">Size</th>
-                  <th className="inv-th">Status</th>
-                  <th className="inv-th">Last Inspection</th>
-                  <th className="inv-th">Next Due</th>
-                  <th className="inv-th inv-th--actions">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {inspectionDue.map((tank) => {
-                  const nextDue = tank.nextInspectionDate?.toDate?.()
-                  const now = new Date()
-                  const isOverdue = nextDue ? nextDue < now : false
-                  return (
-                    <tr key={tank.id} className={`inv-row ${isOverdue ? 'inv-row--overdue' : 'inv-row--due-soon'}`}>
-                      <td className="inv-td inv-td--serial">{tank.serialNumber}</td>
-                      <td className="inv-td">{capitalize(tank.gasType)}</td>
-                      <td className="inv-td">{tank.sizeLabel}</td>
-                      <td className="inv-td">
-                        <span className={`inv-status-pill inv-status-pill--${tank.status}`}>
-                          {STATUS_LABELS[tank.status]}
-                        </span>
-                      </td>
-                      <td className="inv-td inv-td--date">{fmtDate(tank.lastInspectionDate)}</td>
-                      <td className="inv-td inv-td--date">
-                        <span className={isOverdue ? 'inv-overdue-label' : 'inv-due-soon-label'}>
-                          {fmtDate(tank.nextInspectionDate)}
-                          {isOverdue && ' — Overdue'}
-                        </span>
-                      </td>
-                      <td className="inv-td">
-                        <button
-                          className="inv-link-btn"
-                          onClick={() => navigate(`${opsBase}/tanks`, { state: { highlightId: tank.id } })}
-                        >
-                          View
-                        </button>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-    </div>
+    </main>
   )
 }

@@ -11,10 +11,11 @@ import { ADMIN_SIDEBAR_GROUPS, ADMIN_SIDEBAR_OVERVIEW_ITEMS } from './adminSideb
 import './Layout.css'
 
 const BASE_NAV_ITEMS: SidebarItem[] = [
-  { to: '/ops/dashboard', label: 'Dashboard', icon: '⊞' },
   { to: '/ops/orders',    label: 'Orders',    icon: '≡' },
-  { to: '/ops/runs',      label: 'Runs',      icon: '↗' },
+  { to: '/ops/customers', label: 'Customers', icon: '◇' },
   { to: '/ops/dispatch',  label: 'Dispatch',  icon: '⊕' },
+  { to: '/ops/dashboard', label: 'Dashboard', icon: '⊞' },
+  { to: '/ops/runs',      label: 'Runs',      icon: '↗' },
   { to: '/ops/tanks',     label: 'Tanks',     icon: '⊙' },
   { to: '/ops/inventory', label: 'Inventory', icon: '⊟' },
 ]

@@ -66,3 +66,16 @@
     transform: rotate(360deg);
   }
 }
+
+/* OGS operations shell refresh */
+.layout { background: #f4f6f9; }
+.layout__main { background: #f4f6f9; }
+.layout__content { padding: 24px clamp(20px, 3vw, 36px) 32px; background: #f4f6f9; }
+
+@media (max-width: 1023px) {
+  .layout__content { padding: 20px 18px 28px; }
+}
+
+@media (max-width: 767px) {
+  .layout__content { padding: 14px 14px calc(78px + env(safe-area-inset-bottom, 0px)); }
+}
