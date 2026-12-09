@@ -12,5 +12,8 @@ export default defineConfig({
     testTimeout: 30_000,
     hookTimeout: 60_000,
     fileParallelism: false,
+    // Code imported in-process (the confirmation sweep) captures emails and
+    // signs links with the emulator key, exactly like the Functions emulator.
+    env: { FUNCTIONS_EMULATOR: 'true' },
   },
 })

@@ -190,6 +190,16 @@ service firebase.storage {
                    && request.resource.size <= 5 * 1024 * 1024; // 5 MB
     }
 
+    // ── v2 app (functions-v2 only) ────────────────────────────────────────────
+    // Delivery BOL photos and signatures: v2/orders/{orderId}/delivery/{file}.
+    // Written and read ONLY by functions-v2 (Admin SDK, which bypasses rules):
+    // recordDelivery stores them, getDeliveryFile reads them back after
+    // checking the caller's appRole and the order assignment. No client
+    // access, whatever its role or appRole claim.
+    match /v2/{allPaths=**} {
+      allow read, write: if false;
+    }
+
     // ── Deny everything else ──────────────────────────────────────────────────
     match /{allPaths=**} {
       allow read, write: if false;

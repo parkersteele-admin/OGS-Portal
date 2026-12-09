@@ -1,5 +1,5 @@
 /** Display helpers: labels for enums, dates and timestamps. Money uses formatCents from @ogs/shared. */
-import type { Location, AssetOwner, CustomerStatus, FulfilledBy, OrderStatus, PriceSource, ProductKind, TimestampLike } from '@ogs/shared'
+import type { ConfirmationState, MessageStatus, MessageTemplate, Location, AssetOwner, CustomerStatus, FulfilledBy, OrderStatus, PriceSource, ProductKind, TimestampLike } from '@ogs/shared'
 
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   draft: 'Draft',
@@ -57,4 +57,39 @@ export function centsToInput(cents: number | null | undefined): string {
 
 export function formatAddress(l: Pick<Location, 'street' | 'city' | 'state' | 'zip'>): string {
   return `${l.street}, ${l.city}, ${l.state} ${l.zip}`
+}
+
+export { SCHEDULE_WINDOW_LABELS, DELIVERY_OUTCOME_LABELS } from '@ogs/shared'
+
+export const CONFIRMATION_LABELS: Record<ConfirmationState, string> = {
+  pending: 'Waiting for customer',
+  confirmed: 'Confirmed by customer',
+  change_requested: 'Change requested',
+  no_response: 'No response: call',
+  verbal: 'Confirmed by phone',
+}
+
+export const MESSAGE_TEMPLATE_LABELS: Record<MessageTemplate, string> = {
+  delivery_confirmation: 'Confirmation email',
+  reminder: 'Reminder email',
+  delivered: 'Delivery summary',
+  onboarding_request: 'Onboarding request',
+  change_request: 'Change request (to staff)',
+}
+
+export const MESSAGE_STATUS_LABELS: Record<MessageStatus, string> = {
+  queued: 'Queued',
+  sending: 'Sending',
+  sent: 'Sent',
+  failed: 'Failed',
+  skipped: 'Not sent',
+}
+
+/** "2026-12-15" → "Tue, Dec 15" for compact schedule cards. */
+const shortFmt = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' })
+export function formatShortDate(date: string | null | undefined): string {
+  if (!date) return 'No date'
+  const [y, m, d] = date.split('-').map(Number)
+  if (!y || !m || !d) return date
+  return shortFmt.format(new Date(Date.UTC(y, m - 1, d)))
 }

@@ -5,6 +5,7 @@ import { EmptyState, ErrorState, LoadingState } from '../../components/states/st
 import { useCustomer } from '../../lib/data'
 import { BackIcon } from '../../shell/icons'
 import { CustomerForm } from './CustomerForm'
+import { AssetsTab } from './AssetsTab'
 import { ContactsTab } from './ContactsTab'
 import { LocationsTab } from './LocationsTab'
 import { OrdersTab } from './OrdersTab'
@@ -72,6 +73,7 @@ export default function CustomerDetail() {
           { to: `${base}/locations`, label: 'Locations' },
           { to: `${base}/pricing`, label: 'Pricing' },
           { to: `${base}/orders`, label: 'Orders' },
+          { to: `${base}/assets`, label: 'Assets' },
         ]}
       />
 
@@ -81,6 +83,7 @@ export default function CustomerDetail() {
         <Route path="locations" element={<LocationsTab customerId={c.id} />} />
         <Route path="pricing" element={<PricingTab customerId={c.id} />} />
         <Route path="orders" element={<OrdersTab customerId={c.id} />} />
+        <Route path="assets" element={<AssetsTab customerId={c.id} />} />
       </Routes>
 
       {editing ? <CustomerForm customer={c} onClose={() => setEditing(false)} onSaved={() => setEditing(false)} /> : null}

@@ -39,6 +39,9 @@ export async function tokenFor(uid: string, appRole: Role): Promise<string> {
   return body.idToken
 }
 
+/** URL of an HTTP (onRequest) function on the emulator. */
+export const functionUrl = (name: string) => `http://${FUNCTIONS_HOST}/${PROJECT_ID}/us-east5/${name}`
+
 export class CallableError extends Error {
   constructor(public readonly status: string, message: string) {
     super(`${status}: ${message}`)

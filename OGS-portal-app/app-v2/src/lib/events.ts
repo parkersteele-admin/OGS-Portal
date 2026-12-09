@@ -1,6 +1,6 @@
 /** Human descriptions of audit events (orders, customers, catalog) for timelines. */
 import { formatCents, type AuditEvent } from '@ogs/shared'
-import { CUSTOMER_STATUS_LABELS, formatBusinessDate, ORDER_STATUS_LABELS } from './format'
+import { CUSTOMER_STATUS_LABELS, DELIVERY_OUTCOME_LABELS, formatBusinessDate, ORDER_STATUS_LABELS, SCHEDULE_WINDOW_LABELS } from './format'
 
 type Obj = Record<string, unknown> | null
 
@@ -90,6 +90,43 @@ export function describeEvent(ev: AuditEvent): { title: string; detail: string |
     }
     case 'price.removed':
       return { title: `Customer price removed: ${str(before, 'productName') ?? 'a product'}`, detail: 'The standard rate applies.' }
+    case 'order.scheduled':
+    case 'order.rescheduled': {
+      const sched = (after?.schedule ?? null) as Obj
+      const to = str(after, 'emailTo')
+      return {
+        title: `${ev.type === 'order.scheduled' ? 'Scheduled' : 'Rescheduled'} for ${formatBusinessDate(str(sched, 'date'))}, ${label(SCHEDULE_WINDOW_LABELS, str(sched, 'window'))}`,
+        detail: [
+          str(after, 'fulfilledBy') === 'linde' ? 'Linde delivers' : null,
+          to ? `Confirmation emailed to ${to}` : 'No confirmation email: no ordering contact',
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      }
+    }
+    case 'confirmation.confirmed':
+      return { title: 'Customer confirmed by email', detail: null }
+    case 'confirmation.verbal':
+      return { title: 'Confirmed by phone', detail: ev.reason }
+    case 'confirmation.change_requested':
+      return { title: 'Customer requested a change', detail: ev.reason }
+    case 'confirmation.reminder_sent':
+      return { title: 'Reminder emailed (no answer after 24 hours)', detail: null }
+    case 'confirmation.no_response':
+      return { title: 'No response after 48 hours: call the customer', detail: null }
+    case 'order.delivered':
+      return {
+        title: `Delivery recorded: ${label(DELIVERY_OUTCOME_LABELS, str(after, 'outcome'))}`,
+        detail: [str(after, 'deliveredOn') ? formatBusinessDate(str(after, 'deliveredOn')) : null, ev.reason].filter(Boolean).join(' · ') || null,
+      }
+    case 'order.review_corrected': {
+      const lines = Array.isArray(after?.lines) ? (after.lines as unknown[]).length : 0
+      const assets = Array.isArray(after?.assetMoves) ? (after.assetMoves as unknown[]).length : 0
+      const what = [lines ? `${lines} quantit${lines === 1 ? 'y' : 'ies'}` : null, assets ? `${assets} asset count${assets === 1 ? '' : 's'}` : null]
+      return { title: `Review corrected ${what.filter(Boolean).join(' and ')}`, detail: ev.reason ? `Reason: ${ev.reason}` : null }
+    }
+    case 'order.ready_to_bill':
+      return { title: 'Marked ready to bill', detail: ev.reason ? `Exception resolved: ${ev.reason}` : null }
     default:
       return { title: ev.type.replace(/[._]/g, ' '), detail: ev.reason }
   }

@@ -95,6 +95,13 @@
       ],
       "rewrites": [
         {
+          "source": "/r",
+          "function": {
+            "functionId": "orderLink",
+            "region": "us-east5"
+          }
+        },
+        {
           "source": "**",
           "destination": "/index.html"
         }
@@ -123,7 +130,10 @@
         "scripts",
         "firebase-debug.log",
         "firebase-debug.*.log",
-        "*.local"
+        "*.local",
+        "storage.test.rules",
+        "firebase.test.json",
+        "test-*"
       ],
       "predeploy": [
         "npm --prefix \"$RESOURCE_DIR\" run build"

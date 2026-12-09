@@ -10,8 +10,8 @@
     "test": "vitest run",
     "serve": "npm run build && npx -y firebase-tools@15 emulators:start --only functions,auth,firestore",
     "bootstrap-admin": "node scripts/bootstrap-admin.mjs",
-    "test:rules": "npx -y firebase-tools@15 emulators:exec --only firestore --project demo-ogs-v2-rules \"vitest run --config vitest.rules.config.mts\"",
-    "test:integration": "npm run build && npx -y firebase-tools@15 --config firebase.test.json emulators:exec --only auth,functions,firestore --project demo-ogs-v2-it \"vitest run --config vitest.integration.config.mts\""
+    "test:rules": "npx -y firebase-tools@15 emulators:exec --only firestore,storage --project demo-ogs-v2-rules \"vitest run --config vitest.rules.config.mts\"",
+    "test:integration": "npm run build && npx -y firebase-tools@15 --config firebase.test.json emulators:exec --only auth,functions,firestore,storage --project demo-ogs-v2-it \"vitest run --config vitest.integration.config.mts\""
   },
   "engines": {
     "node": "22"

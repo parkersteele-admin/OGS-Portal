@@ -10,7 +10,17 @@ import type {
   LocationInput,
   ProductInput,
 } from './domain/validate'
-import type { AppRole, FulfilledBy, OrderLine, OrderStatus, OrderTotals } from './types'
+import type { AssetCountInput, DeliveredLineInput } from './domain/delivery'
+import type {
+  AppRole,
+  DeliveryOutcome,
+  FulfilledBy,
+  MessageStatus,
+  OrderLine,
+  OrderStatus,
+  OrderTotals,
+  ScheduleWindow,
+} from './types'
 
 /**
  * Every mutating callable takes a client-generated requestId (8–128 chars of
@@ -129,4 +139,105 @@ export interface AppUser {
 
 export interface ListAppUsersResponse {
   users: AppUser[]
+}
+
+// ── Scheduling, confirmation, delivery, review (workflow steps 2–5) ──────────
+
+/** Where an order's emails stand, as returned by the callables that send them. */
+export interface EmailOutcome {
+  messageId: string
+  status: MessageStatus
+  to: string | null
+  error: string | null
+}
+
+/**
+ * Schedule or reschedule (admin/staff). assignee is an app user's uid, or
+ * LINDE_ASSIGNEE. Bumps schedule.version, sets awaiting_confirmation, and
+ * emails the ordering contact a confirmation for the new version.
+ */
+export interface ScheduleOrderRequest {
+  requestId: string
+  orderId: string
+  date: BusinessDate
+  window: ScheduleWindow
+  assignee: string
+}
+
+export interface ScheduleOrderResponse {
+  orderId: string
+  status: OrderStatus
+  scheduleVersion: number
+  email: EmailOutcome | null
+  replayed: boolean
+}
+
+/** "Confirmed by phone" (admin/staff): awaiting_confirmation → scheduled, confirmation.state = verbal. */
+export interface ConfirmByPhoneRequest {
+  requestId: string
+  orderId: string
+  note?: string | null
+}
+
+/** A photo or signature sent with a delivery: base64 of the bytes (no data: prefix). */
+export interface UploadedFile {
+  contentType: string
+  base64: string
+}
+
+/**
+ * Record a delivery (admin/staff, or the driver assigned to the order).
+ * Every non-fee line needs a deliveredQty (index into order.lines). Asset
+ * counts are per asset type. Writes ledger movements, sets
+ * delivered_needs_review (+ exception unless delivered) and emails a summary.
+ */
+export interface RecordDeliveryRequest {
+  requestId: string
+  orderId: string
+  outcome: DeliveryOutcome
+  /** Defaults to today (New York). */
+  deliveredOn?: BusinessDate | null
+  lines: DeliveredLineInput[]
+  assets: AssetCountInput[]
+  notes?: string | null
+  bolPhoto?: UploadedFile | null
+  signature?: UploadedFile | null
+}
+
+/** Review corrections (admin/staff). reason is required; originals are kept in the event. */
+export interface ReviewDeliveryRequest {
+  requestId: string
+  orderId: string
+  lines?: DeliveredLineInput[]
+  assets?: AssetCountInput[]
+  reason: string
+}
+
+export interface ReviewDeliveryResponse extends OrderActionResponse {
+  changed: boolean
+}
+
+/** delivered_needs_review → ready_to_bill. An active exception needs a resolution note, which clears it. */
+export interface MarkReadyToBillRequest {
+  requestId: string
+  orderId: string
+  resolution?: string | null
+}
+
+export interface OrderActionResponse {
+  orderId: string
+  status: OrderStatus
+  replayed: boolean
+  email?: EmailOutcome | null
+}
+
+/** Reads a delivery's BOL photo or signature (admin/staff, or the assigned driver). */
+export interface GetDeliveryFileRequest {
+  orderId: string
+  kind: 'bol' | 'signature'
+}
+
+export interface GetDeliveryFileResponse {
+  contentType: string
+  base64: string
 }

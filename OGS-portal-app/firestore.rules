@@ -562,6 +562,10 @@ service cloud.firestore {
       allow write: if false;
       match /events/{eventId} { allow read: if isAppStaff(); allow write: if false; }
     }
+    // Additive (2026-12-09): a driver records cylinder / cage / dolly counts per
+    // asset type on the delivery screen, so drivers may read the asset types
+    // (name, rate, owner; nothing customer-specific). Still no client writes.
+    match /v2_assetTypes/{id} { allow read: if isAppDriver(); }
     match /v2_assetMovements/{id} { allow read: if isAppStaff(); allow write: if false; }
     match /v2_assetBalances/{id}  { allow read: if isAppStaff(); allow write: if false; }
     match /v2_messages/{id}       { allow read: if isAppStaff(); allow write: if false; }

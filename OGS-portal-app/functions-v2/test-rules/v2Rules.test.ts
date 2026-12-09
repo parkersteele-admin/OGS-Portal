@@ -80,6 +80,9 @@ const READ_ONLY = [
   'v2_counters',
 ]
 
+/** Read-only collections drivers may also read (asset types: the delivery screen's count rows). */
+const DRIVER_READABLE = ['v2_assetTypes']
+
 beforeEach(async () => {
   await env.clearFirestore()
   await env.withSecurityRulesDisabled(async (ctx) => {
@@ -276,11 +279,13 @@ describe('v2_customers/{id}/locations delivery notes', () => {
 
 describe('function-only collections', () => {
   for (const col of READ_ONLY) {
-    it(`${col}: staff and admin read, drivers do not`, async () => {
+    const driverReads = DRIVER_READABLE.includes(col)
+    it(`${col}: staff and admin read, drivers ${driverReads ? 'read too' : 'do not'}`, async () => {
       await assertSucceeds(staff().doc(`${col}/x`).get())
       await assertSucceeds(admin().doc(`${col}/x`).get())
-      await assertFails(driver().doc(`${col}/x`).get())
+      await (driverReads ? assertSucceeds : assertFails)(driver().doc(`${col}/x`).get())
       await assertFails(legacyAdmin().doc(`${col}/x`).get())
+      await assertFails(anon().doc(`${col}/x`).get())
     })
 
     it(`${col}: no client creates, updates or deletes`, async () => {
@@ -331,5 +336,65 @@ describe('legacy rules are unaffected by appRole', () => {
 
   it('collections outside the allow-list stay denied', async () => {
     await assertFails(staff().doc('somethingElse/x').get())
+  })
+})
+
+// ── Workflow steps 2–5 (2026-12-09) ──────────────────────────────────────────
+
+describe('v2_assetTypes for the delivery screen', () => {
+  it('drivers can list asset types, but not write them or read their events', async () => {
+    await assertSucceeds(driver().collection('v2_assetTypes').get())
+    await assertFails(driver().doc('v2_assetTypes/x').set({ name: 'Mine' }))
+    await assertFails(driver().doc('v2_assetTypes/new').set({ name: 'Mine' }))
+    await assertFails(driver().doc('v2_assetTypes/x').delete())
+    await assertFails(driver().doc('v2_assetTypes/x/events/ev1').get())
+  })
+  it('users without an appRole still cannot read asset types', async () => {
+    await assertFails(as('u-none', {}).doc('v2_assetTypes/x').get())
+    await assertFails(legacyAdmin().collection('v2_assetTypes').get())
+  })
+})
+
+describe('schedule, confirmation, delivery and review fields are function-only', () => {
+  const scheduledPatch = {
+    status: 'awaiting_confirmation',
+    schedule: { date: '2026-12-15', window: 'morning', assignedUid: 'u-driver', version: 1 },
+    confirmation: { state: 'pending', respondedAt: null, respondedBy: null, scheduleVersion: 1 },
+  }
+
+  it('staff cannot schedule or confirm a draft by writing it', async () => {
+    await assertFails(staff().doc('v2_orders/draft').update(scheduledPatch))
+    await assertFails(staff().doc('v2_orders/draft').update({ confirmation: { state: 'confirmed' } }))
+  })
+
+  it('nobody can confirm, deliver, correct or mark ready to bill a released order from a client', async () => {
+    for (const db of [admin(), staff(), driver()]) {
+      await assertFails(db.doc('v2_orders/released').update({ confirmation: { state: 'confirmed', scheduleVersion: 1 } }))
+      await assertFails(db.doc('v2_orders/released').update({ status: 'delivered_needs_review', delivery: { outcome: 'delivered' } }))
+      await assertFails(db.doc('v2_orders/released').update({ assetMoves: [{ assetTypeId: 'x', delivered: 1, returned: 0 }] }))
+      await assertFails(db.doc('v2_orders/released').update({ status: 'ready_to_bill' }))
+    }
+  })
+
+  it('the assigned driver can read the order (to record the delivery) but not its events', async () => {
+    await assertSucceeds(driver().doc('v2_orders/released').get())
+    await assertFails(driver().doc('v2_orders/released/events/e1').get())
+  })
+
+  it('confirmation and delivery emails in v2_messages: staff read, drivers and clients never write', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().doc('v2_messages/released_change_request_1').set({ template: 'change_request', status: 'sent' })
+    })
+    await assertSucceeds(staff().doc('v2_messages/released_change_request_1').get())
+    await assertSucceeds(staff().collection('v2_messages').get())
+    await assertFails(driver().doc('v2_messages/released_change_request_1').get())
+    await assertFails(staff().doc('v2_messages/released_delivered_1').set({ template: 'delivered' }))
+  })
+
+  it('asset movements written by delivery and review are read-only ledger entries', async () => {
+    await assertSucceeds(staff().collection('v2_assetMovements').get())
+    await assertFails(staff().doc('v2_assetMovements/released_x_delivery').set({ qty: 1 }))
+    await assertFails(admin().doc('v2_assetMovements/x').update({ qty: 5 }))
+    await assertFails(driver().collection('v2_assetMovements').get())
   })
 })

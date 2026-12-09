@@ -18,6 +18,9 @@ export function OrderLines({ lines, totals }: { lines: readonly OrderLine[]; tot
                 : `${l.qty} × ${formatCents(l.unitPriceCents)} · ${PRICE_SOURCE_LABELS[l.priceSource]}`}
               {l.overrideReason ? ` · ${l.overrideReason}` : ''}
             </span>
+            {!l.isDeliveryFee && l.deliveredQty !== undefined && l.deliveredQty !== null ? (
+              <span className={`line__meta${l.deliveredQty !== l.qty ? ' line__meta--alert' : ''}`}>Delivered {l.deliveredQty}</span>
+            ) : null}
             <span className="line__total money">{formatCents(l.lineTotalCents)}</span>
           </li>
         ))}

@@ -3,6 +3,16 @@
  * firebase/functions into the first bundle; the SDK loads on first call.
  */
 import type {
+  ConfirmByPhoneRequest,
+  GetDeliveryFileRequest,
+  GetDeliveryFileResponse,
+  MarkReadyToBillRequest,
+  OrderActionResponse,
+  RecordDeliveryRequest,
+  ReviewDeliveryRequest,
+  ReviewDeliveryResponse,
+  ScheduleOrderRequest,
+  ScheduleOrderResponse,
   ListAppUsersResponse,
   PreviewOrderRequest,
   PreviewOrderResponse,
@@ -108,3 +118,12 @@ export const saveAssetType = (input: SaveAssetTypeRequest) => invoke<SaveAssetTy
 
 // Users with an app role (admin/staff), for pickers and timelines.
 export const listAppUsers = () => invoke<Record<string, never>, ListAppUsersResponse>('listAppUsers', {})
+
+// Scheduling, confirmation, delivery and review (workflow steps 2–5).
+export const scheduleOrder = (input: ScheduleOrderRequest) => invoke<ScheduleOrderRequest, ScheduleOrderResponse>('scheduleOrder', input)
+export const confirmByPhone = (input: ConfirmByPhoneRequest) => invoke<ConfirmByPhoneRequest, OrderActionResponse>('confirmByPhone', input)
+/** Admin/staff, or the driver assigned to the order. Photo and signature travel as base64 (resized first). */
+export const recordDelivery = (input: RecordDeliveryRequest) => invoke<RecordDeliveryRequest, OrderActionResponse>('recordDelivery', input)
+export const reviewDelivery = (input: ReviewDeliveryRequest) => invoke<ReviewDeliveryRequest, ReviewDeliveryResponse>('reviewDelivery', input)
+export const markReadyToBill = (input: MarkReadyToBillRequest) => invoke<MarkReadyToBillRequest, OrderActionResponse>('markReadyToBill', input)
+export const getDeliveryFile = (input: GetDeliveryFileRequest) => invoke<GetDeliveryFileRequest, GetDeliveryFileResponse>('getDeliveryFile', input)

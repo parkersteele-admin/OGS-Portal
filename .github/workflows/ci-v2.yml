@@ -73,6 +73,6 @@ jobs:
       - run: npm run build
       - run: npm test
       - name: Firestore rules tests (emulator)
-        run: npx --yes firebase-tools@15 emulators:exec --only firestore --project demo-ogs-v2-rules "npx vitest run --config vitest.rules.config.mts"
+        run: npx --yes firebase-tools@15 emulators:exec --only firestore,storage --project demo-ogs-v2-rules "npx vitest run --config vitest.rules.config.mts"
       - name: Callable + trigger integration tests (emulator)
-        run: npx --yes firebase-tools@15 --config firebase.test.json emulators:exec --only auth,functions,firestore --project demo-ogs-v2-it "npx vitest run --config vitest.integration.config.mts"
+        run: npx --yes firebase-tools@15 --config firebase.test.json emulators:exec --only auth,functions,firestore,storage --project demo-ogs-v2-it "npx vitest run --config vitest.integration.config.mts"

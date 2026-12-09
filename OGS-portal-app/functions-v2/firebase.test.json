@@ -9,7 +9,8 @@
         "**/*.test.*",
         "test-*",
         "scripts",
-        "*.local"
+        "*.local",
+        "storage.test.rules"
       ]
     }
   ],
@@ -32,6 +33,12 @@
     "ui": {
       "enabled": false
     },
-    "singleProjectMode": true
+    "singleProjectMode": true,
+    "storage": {
+      "port": 9299
+    }
+  },
+  "storage": {
+    "rules": "storage.test.rules"
   }
 }

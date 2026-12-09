@@ -80,7 +80,7 @@ ESLint blocks imports from the legacy app (`no-restricted-imports` in `app-v2/es
 | Codebase | Source | Region | Contents |
 | --- | --- | --- | --- |
 | `legacy` | `functions/` | `us-central1` | all 80 legacy functions (code unchanged) |
-| `v2` | `functions-v2/` | `us-east5` | `setUserRole`, `createOrder`, `updateOrderDraft`, `releaseOrder`, `recordAssetMovement`, `onAssetMovementCreated`, `rebuildAssetBalances`, `calculateRent`; bundled in a `predeploy` hook |
+| `v2` | `functions-v2/` | `us-east5` | `setUserRole`, orders, customers, catalog, assets, `calculateRent`, plus workflow steps 2–5: `scheduleOrder`, `confirmByPhone`, `orderLink` (public HTTPS, Hosting `/r`), `confirmationSweep` (hourly), `recordDelivery`, `reviewDelivery`, `markReadyToBill`, `getDeliveryFile`; bundled in a `predeploy` hook |
 
 The v2 functions run in **us-east5** for two reasons:
 
@@ -141,6 +141,32 @@ A driver sees a customer's name and address through the order's `customerSnapsho
 - `previewOrder` (read-only callable): the order form shows the server's lines and totals, so the browser never prices anything.
 - `listAppUsers` (admin/staff): users with an `appRole`, for the account-owner picker and timelines.
 - Product `qboItemId` is unique (enforced by `saveProduct`), because it identifies the delivery-fee line.
+
+### Workflow steps 2–5 (2026-12-09)
+
+Spec: `docs/OPERATIONS_WORKFLOW.md`. Pure rules live in `packages/shared/src/domain/delivery.ts` (client forms and server use the same validation).
+
+- **Schedule** (`scheduleOrder`, admin/staff): `new` or `needs_scheduling` (and reschedules from `awaiting_confirmation` / `scheduled`) → `schedule.version + 1`, `awaiting_confirmation`, `confirmation.state = pending`, event `order.scheduled|rescheduled`. Windows: morning / afternoon / anytime. Assignee: an app user, or `linde` (`fulfilledBy = linde`, `assignedUid = null`).
+- **Emails** (`functions-v2/src/email/`): a `v2_messages` doc with id `messageId(orderId, template, scheduleVersion)` is created *in the same transaction* (`tx.create`, so never twice), then sent through Resend with that id as the `Idempotency-Key`. Status `queued → sending → sent | failed`, or `skipped` (no ordering contact with an email, opted out, or the schedule changed before sending). The hourly sweep retries queued/stuck messages younger than 23 h. In the emulator nothing is sent; messages are marked sent with provider id `emulator-…`.
+- **Confirm / Request change links**: `${PUBLIC_BASE_URL}/r?a=confirm|change&t=TOKEN`, rewritten by v2 Hosting to `orderLink`. The token is HMAC-SHA256 (secret `V2_LINK_SIGNING_KEY`) over orderId + schedule version, valid 30 days. GET only shows a page with a button; the POST applies it (mail scanners open links). Single use: once an answer is recorded for that version, the link only shows it. An older version shows "This schedule was updated". A change request emails the assigned user + account owner (fallback `dispatch@ohiogassupply.com`) and shows under Dispatch → Needs a call.
+- **Sweep** (`confirmationSweep`, every 60 min, America/New_York): pending for 24 h → one `reminder` email; 48 h → `confirmation.state = no_response`. Staff can always use **Confirmed by phone** (`confirmByPhone` → `scheduled`, state `verbal`).
+- **Delivery** (`recordDelivery`, admin/staff or the assigned driver): delivered qty per non-fee line, asset counts per type, notes (required unless Delivered), optional BOL photo (resized to ≤ 1600 px JPEG in the browser) and signature PNG, stored by the function at `v2/orders/{orderId}/delivery/…` (Storage rules deny all clients; `getDeliveryFile` reads them back). Ledger entries `{orderId}_{assetTypeId}_delivery` (+) and `_return` (−). Status `delivered_needs_review`; partial / unable / follow-up set `exception`. Customer gets a `delivered` summary email.
+- **Review** (`reviewDelivery`, admin/staff, reason required): changes `deliveredQty` and asset counts; the event keeps before/after; each net custody change is one `adjustment` movement dated on the delivery date. `markReadyToBill` → `ready_to_bill`; an active exception needs a resolution note, which clears it.
+- **Money is unchanged by delivery**: `qty`, prices and totals stay as ordered; billing (Release 2) should bill `deliveredQty`.
+
+Additions to the data model (all optional fields, nothing renamed):
+
+- `OrderLine.deliveredQty`; `OrderDelivery.deliveredOn`; `OrderConfirmation.requestedAt`, `remindedAt`, `note`.
+- `Message.subject`, `createdAt`; message statuses `queued | sending | sent | failed | skipped`; template `change_request` (staff notification).
+- Event types: `order.scheduled`, `order.rescheduled`, `confirmation.confirmed|change_requested|verbal|reminder_sent|no_response`, `order.delivered`, `order.review_corrected`, `order.ready_to_bill`. `actorUid` is `customer` for link answers and `system` for the sweep.
+- Rules (additive): drivers may read `v2_assetTypes` (the delivery screen's count rows); `storage.rules` gets an explicit deny-all `v2/**` block.
+
+One-time setup for these functions:
+
+1. `openssl rand -base64 48 | firebase functions:secrets:set V2_LINK_SIGNING_KEY --data-file=- --project ogs-portal` **before** the first deploy (a non-interactive deploy stops if a bound secret is missing). `RESEND_API_KEY` already exists.
+2. Resend: `ohiogassupply.com` must be a verified sending domain (the legacy app already sends from `noreply@ohiogassupply.com`). Replies go to `dispatch@ohiogassupply.com`.
+3. `firestore.rules` and `storage.rules` deploy only from `main` (Storage rules are not in any workflow: `firebase deploy --only storage --project ogs-portal`).
+4. At cutover, set `V2_PUBLIC_BASE_URL=https://app.ohiogassupply.com` (functions-v2 `.env.ogs-portal`), or links keep pointing at `ogs-app-v2.web.app`.
 
 ### Callable conventions
 

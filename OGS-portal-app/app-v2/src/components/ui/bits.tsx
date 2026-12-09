@@ -7,8 +7,8 @@ import { SearchIcon } from '../../shell/icons'
 
 type Tone = 'accent' | 'dark' | 'outline' | 'muted' | 'danger'
 
-export function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {
-  return <span className={`badge badge--${tone}`}>{children}</span>
+export function Badge({ tone, children, wrap }: { tone: Tone; children: ReactNode; wrap?: boolean }) {
+  return <span className={`badge badge--${tone}${wrap ? ' badge--wrap' : ''}`}>{children}</span>
 }
 
 const ORDER_TONE: Record<OrderStatus, Tone> = {

@@ -156,6 +156,10 @@ export type ConfirmationState = (typeof CONFIRMATION_STATES)[number]
 export const PRICE_SOURCES = ['standard', 'customer', 'override'] as const
 export type PriceSource = (typeof PRICE_SOURCES)[number]
 
+/** Delivery windows offered when scheduling (docs/OPERATIONS_WORKFLOW.md step 2). */
+export const SCHEDULE_WINDOWS = ['morning', 'afternoon', 'anytime'] as const
+export type ScheduleWindow = (typeof SCHEDULE_WINDOWS)[number]
+
 export const DELIVERY_OUTCOMES = ['delivered', 'partial', 'unable', 'follow_up'] as const
 export type DeliveryOutcome = (typeof DELIVERY_OUTCOMES)[number]
 
@@ -175,6 +179,7 @@ export interface OrderException {
 
 export interface OrderSchedule {
   date: BusinessDate | null
+  /** A ScheduleWindow once scheduled by scheduleOrder. */
   window: string | null
   assignedUid: string | null
   version: number
@@ -183,8 +188,19 @@ export interface OrderSchedule {
 export interface OrderConfirmation {
   state: ConfirmationState
   respondedAt: TimestampLike | null
+  /** A uid (staff, "Confirmed by phone") or "customer" (email link). */
   respondedBy: string | null
   scheduleVersion: number
+  /**
+   * NOT in the data model (added 2026-12-09): when this schedule version was
+   * sent for confirmation. The hourly sweep reminds after 24h and flags
+   * no_response after 48h from here.
+   */
+  requestedAt?: TimestampLike | null
+  /** Added 2026-12-09: when the 24h reminder was sent for this version. */
+  remindedAt?: TimestampLike | null
+  /** Added 2026-12-09: the customer's change-request text, or the staff note on a phone confirmation. */
+  note?: string | null
 }
 
 export interface OrderLine {
@@ -198,6 +214,12 @@ export interface OrderLine {
   overrideReason: string | null
   lineTotalCents: Cents
   isDeliveryFee: boolean
+  /**
+   * NOT in the data model (added 2026-12-09): the quantity actually delivered,
+   * set by recordDelivery and corrected in review. Absent/null until then.
+   * qty, unitPriceCents and lineTotalCents stay as ordered; billing uses this.
+   */
+  deliveredQty?: number | null
 }
 
 /** Computed ONLY server-side. totalCents = subtotalCents + deliveryFeeCents = sum of all lineTotalCents. */
@@ -214,6 +236,8 @@ export interface OrderAssetMove {
 }
 
 export interface OrderDelivery {
+  /** Added 2026-12-09: the business date of the delivery (ledger movements use it). */
+  deliveredOn?: BusinessDate | null
   completedAt: TimestampLike | null
   recordedBy: string | null
   outcome: DeliveryOutcome
@@ -343,7 +367,8 @@ export interface BatchInvoice {
 }
 
 // ── v2_messages/{id} ─────────────────────────────────────────────────────────
-export const MESSAGE_TEMPLATES = ['delivery_confirmation', 'reminder', 'delivered', 'onboarding_request'] as const
+/** change_request (staff notification) was added 2026-12-09; the rest are from the data model. */
+export const MESSAGE_TEMPLATES = ['delivery_confirmation', 'reminder', 'delivered', 'onboarding_request', 'change_request'] as const
 export type MessageTemplate = (typeof MESSAGE_TEMPLATES)[number]
 
 /** Unique per (orderId, template, scheduleVersion); see messageId(). */
@@ -353,13 +378,19 @@ export interface Message {
   orderId: string | null
   customerId: string
   scheduleVersion: number | null
-  /** Values not specified in the data model yet. */
-  status: string
+  /** queued → sending → sent | failed; skipped when there was no one to send to (or the schedule changed first). */
+  status: MessageStatus
   /** Resend message id. */
   providerId: string | null
   sentAt: TimestampLike | null
   error: string | null
+  /** Added 2026-12-09. */
+  subject?: string | null
+  createdAt?: TimestampLike | null
 }
+
+export const MESSAGE_STATUSES = ['queued', 'sending', 'sent', 'failed', 'skipped'] as const
+export type MessageStatus = (typeof MESSAGE_STATUSES)[number]
 
 // ── v2_integrations/qbo ──────────────────────────────────────────────────────
 /** OAuth tokens live in Secret Manager, never in Firestore. */
