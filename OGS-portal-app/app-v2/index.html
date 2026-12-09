@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#000000" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="description" content="Ohio Gas Supply" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preload" as="image" href="/brand/ogs-logo-on-dark.svg" type="image/svg+xml" />
+    <title>Ohio Gas Supply</title>
+    <style>
+      /* Inline boot screen so something branded paints before JS loads. */
+      html, body { margin: 0; background: #fff; }
+      #boot { position: fixed; inset: 0; display: grid; place-items: center; background: #000; }
+      #boot img { width: 160px; height: auto; }
+      #boot i { display: block; width: 48px; height: 3px; margin: 20px auto 0; background: #FF6B1A; border-radius: 2px; animation: boot 1s ease-in-out infinite alternate; }
+      @keyframes boot { from { opacity: .3 } to { opacity: 1 } }
+      @media (prefers-reduced-motion: reduce) { #boot i { animation: none; } }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <div id="boot" aria-label="Loading"><div><img src="/brand/ogs-logo-on-dark.svg" alt="Ohio Gas Supply" /><i></i></div></div>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

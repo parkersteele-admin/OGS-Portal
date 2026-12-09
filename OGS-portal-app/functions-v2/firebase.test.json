@@ -1,0 +1,37 @@
+{
+  "functions": [
+    {
+      "source": ".",
+      "codebase": "v2",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "**/*.test.*",
+        "test-*",
+        "scripts",
+        "*.local"
+      ]
+    }
+  ],
+  "emulators": {
+    "hub": {
+      "port": 4410
+    },
+    "logging": {
+      "port": 4510
+    },
+    "auth": {
+      "port": 9109
+    },
+    "functions": {
+      "port": 5011
+    },
+    "firestore": {
+      "port": 8090
+    },
+    "ui": {
+      "enabled": false
+    },
+    "singleProjectMode": true
+  }
+}

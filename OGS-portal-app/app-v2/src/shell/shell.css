@@ -1,0 +1,75 @@
+/* Phone-first: top bar + fixed bottom tab bar. */
+.shell { min-height: 100dvh; }
+
+.skip-link {
+  position: absolute; left: var(--space-2); top: -100px; z-index: 100;
+  padding: var(--space-2) var(--space-4); background: var(--c-accent); color: var(--c-black);
+  font-weight: 600; border-radius: var(--radius-sm);
+}
+.skip-link:focus { top: var(--space-2); }
+
+.shell__topbar {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; align-items: center; gap: var(--space-3);
+  height: calc(var(--topbar-h) + var(--safe-top)); padding: var(--safe-top) var(--space-4) 0;
+  background: var(--c-black); color: var(--c-white);
+}
+.shell__logo { width: 96px; height: auto; }
+.shell__title { font-weight: 600; font-size: 1rem; border-left: 1px solid #333; padding-left: var(--space-3); }
+
+.shell__nav {
+  position: fixed; inset: auto 0 0 0; z-index: 20;
+  padding-bottom: var(--safe-bottom);
+  background: var(--c-nav); border-top: 1px solid #1f1f1f;
+}
+.shell__brand { display: none; }
+.shell__tabs {
+  display: flex; margin: 0; padding: 0; list-style: none;
+  height: var(--tabbar-h);
+}
+.shell__tab { flex: 1 1 0; min-width: 0; }
+.shell__link {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2px; height: 100%; padding: 0 2px;
+  color: var(--c-nav-ink); text-decoration: none; font-size: 0.6875rem; font-weight: 500;
+}
+.shell__link:focus-visible { outline-color: var(--c-accent); outline-offset: -4px; }
+.shell__link.active { color: var(--c-nav-ink-active); }
+.shell__link.active::before {
+  content: ''; position: absolute; top: 0; left: 25%; right: 25%;
+  height: 3px; border-radius: 0 0 3px 3px; background: var(--c-accent);
+}
+.shell__icon { width: 24px; height: 24px; }
+.shell__label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+
+.shell__main {
+  padding: var(--space-4) var(--space-4) calc(var(--tabbar-h) + var(--safe-bottom) + var(--space-5));
+  outline: none;
+}
+
+/* Tablet / desktop: left sidebar. */
+@media (min-width: 768px) {
+  .shell { display: grid; grid-template-columns: var(--sidebar-w) 1fr; }
+  .shell__topbar { display: none; }
+
+  .shell__nav {
+    position: sticky; inset: auto; top: 0; height: 100dvh;
+    display: flex; flex-direction: column;
+    padding: var(--space-5) var(--space-3); border-top: 0; border-right: 1px solid #1f1f1f;
+  }
+  .shell__brand { display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-3) var(--space-6); }
+  .shell__brand img { width: 132px; height: auto; }
+  .shell__tabs { flex-direction: column; flex: 1; height: auto; gap: 2px; }
+  .shell__tab { flex: none; }
+  .shell__tab--end { margin-top: auto; }
+  .shell__link {
+    flex-direction: row; justify-content: flex-start; gap: var(--space-3);
+    height: var(--tap); padding: 0 var(--space-3); border-radius: var(--radius-sm);
+    font-size: 0.9375rem;
+  }
+  .shell__link:hover { color: var(--c-white); background: #141414; }
+  .shell__link.active { background: #1a1a1a; }
+  .shell__link.active::before { top: 10px; bottom: 10px; left: 0; right: auto; width: 3px; height: auto; border-radius: 0 3px 3px 0; }
+
+  .shell__main { padding: var(--space-6); max-width: 1200px; width: 100%; }
+}

@@ -1,0 +1,31 @@
+{
+  "name": "ogs-app-v2-functions",
+  "private": true,
+  "version": "0.0.1",
+  "description": "OGS v2 Cloud Functions (Firebase codebase: v2, region us-east5)",
+  "main": "lib/index.js",
+  "scripts": {
+    "build": "npm run typecheck && node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "serve": "npm run build && npx -y firebase-tools@15 emulators:start --only functions,auth,firestore",
+    "bootstrap-admin": "node scripts/bootstrap-admin.mjs",
+    "test:rules": "npx -y firebase-tools@15 emulators:exec --only firestore --project demo-ogs-v2-rules \"vitest run --config vitest.rules.config.mts\"",
+    "test:integration": "npm run build && npx -y firebase-tools@15 --config firebase.test.json emulators:exec --only auth,functions,firestore --project demo-ogs-v2-it \"vitest run --config vitest.integration.config.mts\""
+  },
+  "engines": {
+    "node": "22"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.7.0",
+    "firebase-functions": "^7.1.1"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.2",
+    "@types/node": "^22.0.0",
+    "esbuild": "^0.25.12",
+    "firebase": "^12.19.0",
+    "typescript": "~5.9.3",
+    "vitest": "^4.1.0"
+  }
+}

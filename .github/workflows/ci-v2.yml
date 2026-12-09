@@ -1,0 +1,78 @@
+name: CI (v2 app)
+
+on:
+  pull_request:
+    branches:
+      - v2
+      - main
+    paths:
+      - 'OGS-portal-app/app-v2/**'
+      - 'OGS-portal-app/functions-v2/**'
+      - 'OGS-portal-app/packages/shared/**'
+      - 'OGS-portal-app/firestore.rules'
+      - 'OGS-portal-app/firebase.json'
+      - '.github/workflows/ci-v2.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  # Types, converters and pure domain rules (money, pricing, rent) used by both
+  # app-v2 and functions-v2.
+  shared:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: OGS-portal-app/packages/shared
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: OGS-portal-app/packages/shared/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+
+  app:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: OGS-portal-app/app-v2
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: OGS-portal-app/app-v2/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  functions:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: OGS-portal-app/functions-v2
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: OGS-portal-app/functions-v2/package-lock.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npm test
+      - name: Firestore rules tests (emulator)
+        run: npx --yes firebase-tools@15 emulators:exec --only firestore --project demo-ogs-v2-rules "npx vitest run --config vitest.rules.config.mts"
+      - name: Callable + trigger integration tests (emulator)
+        run: npx --yes firebase-tools@15 --config firebase.test.json emulators:exec --only auth,functions,firestore --project demo-ogs-v2-it "npx vitest run --config vitest.integration.config.mts"

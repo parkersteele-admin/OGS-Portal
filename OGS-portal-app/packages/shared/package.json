@@ -1,0 +1,15 @@
+{
+  "name": "@ogs/shared",
+  "private": true,
+  "version": "0.0.1",
+  "description": "Single source of truth for v2 types, Firestore converters, money/date helpers and pure domain logic. Imported by app-v2 and functions-v2 via the @ogs/shared path alias; never published.",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3",
+    "vitest": "^4.1.0"
+  }
+}

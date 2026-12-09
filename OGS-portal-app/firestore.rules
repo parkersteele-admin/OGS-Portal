@@ -78,6 +78,37 @@ service cloud.firestore {
         && !('minPrice' in request.resource.data);
     }
 
+    // ── v2 app helpers (app-v2/ + functions-v2/) ─────────────────────────────
+    // The v2 app reads ONLY the `appRole` custom claim (admin | staff | driver),
+    // set by the v2 setUserRole callable. The legacy app's `role` claim and
+    // its helpers above (isAdmin(), isDriver(), ...) are unchanged; the v2
+    // helpers are prefixed isApp* because rules cannot define two functions
+    // with the same name. At cutover, delete the legacy helpers and rules and
+    // rename these (see docs/CUTOVER.md).
+    function appRole() {
+      return request.auth != null && request.auth.token.get('appRole', null) != null
+        ? request.auth.token.appRole
+        : null;
+    }
+
+    // Any v2 app user: admin, staff or driver.
+    function isAppUser() {
+      return appRole() in ['admin', 'staff', 'driver'];
+    }
+
+    function isAppAdmin() {
+      return appRole() == 'admin';
+    }
+
+    // Office staff. Admins are included: they can do everything staff can.
+    function isAppStaff() {
+      return appRole() in ['admin', 'staff'];
+    }
+
+    function isAppDriver() {
+      return appRole() == 'driver';
+    }
+
 
     // ── Users ─────────────────────────────────────────────────────────────────
     match /users/{userId} {
@@ -452,6 +483,97 @@ service cloud.firestore {
       allow read:  if isAuthenticated();
       // Only admins may write settings.
       allow write: if isAdmin();
+    }
+
+
+    // ── v2 app collections (v2_*) ─────────────────────────────────────────────
+    // Model: docs/ogs-v2-data-model.md. Admin + staff read everything; drivers
+    // read only orders assigned to them (customer name + address come from the
+    // order's customerSnapshot). Clients write only (a) order drafts and
+    // (b) location delivery notes; everything else goes through the v2
+    // callables in functions-v2 (Admin SDK, which bypasses these rules).
+
+    function v2DraftKeys() {
+      return ['customerId', 'locationId', 'requestedDate', 'fulfilledBy', 'lines', 'status', 'source'];
+    }
+
+    function isValidV2DraftFields(d) {
+      return d.status == 'draft'
+        && d.customerId is string && d.customerId.size() > 0 && d.customerId.size() <= 128
+        && d.locationId is string && d.locationId.size() > 0 && d.locationId.size() <= 128
+        && (!('lines' in d) || (d.lines is list && d.lines.size() <= 100))
+        && (!('requestedDate' in d) || d.requestedDate == null
+            || (d.requestedDate is string && d.requestedDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
+        && (!('fulfilledBy' in d) || d.fulfilledBy in ['ogs', 'linde'])
+        && (!('source' in d) || d.source == 'app');
+    }
+
+    match /v2_orders/{orderId} {
+      allow read: if isAppStaff()
+        || (isAppDriver()
+            && resource.data.get('schedule', {}).get('assignedUid', null) == request.auth.uid);
+      // Staff may start a draft directly with only the editable fields. Prices,
+      // totals, number and customerSnapshot are always (re)computed by
+      // releaseOrder / updateOrderDraft, never trusted from a client.
+      allow create: if isAppStaff()
+        && request.resource.data.keys().hasOnly(v2DraftKeys())
+        && isValidV2DraftFields(request.resource.data);
+      allow update: if isAppStaff()
+        && resource.data.status == 'draft'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(v2DraftKeys())
+        && isValidV2DraftFields(request.resource.data);
+      allow delete: if false;
+
+      match /events/{eventId} {
+        allow read: if isAppStaff();
+        allow write: if false;
+      }
+    }
+
+    match /v2_customers/{customerId} {
+      allow read: if isAppStaff();
+      allow write: if false;
+
+      match /locations/{locationId} {
+        allow read: if isAppStaff();
+        allow update: if isAppStaff()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deliveryNotes'])
+          && (request.resource.data.deliveryNotes == null
+              || (request.resource.data.deliveryNotes is string
+                  && request.resource.data.deliveryNotes.size() <= 2000));
+        allow create, delete: if false;
+      }
+
+      // contacts, prices, documents (and anything added later): read-only.
+      match /{sub}/{subId} {
+        allow read: if isAppStaff() && sub in ['contacts', 'prices', 'documents'];
+        allow write: if false;
+      }
+    }
+
+    match /v2_products/{id}       { allow read: if isAppStaff(); allow write: if false; }
+    match /v2_assetTypes/{id}     { allow read: if isAppStaff(); allow write: if false; }
+    match /v2_assetMovements/{id} { allow read: if isAppStaff(); allow write: if false; }
+    match /v2_assetBalances/{id}  { allow read: if isAppStaff(); allow write: if false; }
+    match /v2_messages/{id}       { allow read: if isAppStaff(); allow write: if false; }
+    match /v2_integrations/{id}   { allow read: if isAppStaff(); allow write: if false; }
+    match /v2_counters/{id}       { allow read: if isAppStaff(); allow write: if false; }
+    match /v2_billingBatches/{batchId} {
+      allow read: if isAppStaff();
+      allow write: if false;
+      match /invoices/{invoiceId} {
+        allow read: if isAppStaff();
+        allow write: if false;
+      }
+    }
+
+    // Deny by default. Rules OR together across matching blocks, so this block
+    // can never open access on its own; it documents the namespace. Add each
+    // v2 collection as its own explicit block ABOVE this one, e.g.
+    //   match /v2_orders/{orderId} { allow read: if isAppUser(); ... }
+    // v2_roleChanges is written only by setUserRole via the Admin SDK.
+    match /{v2Collection}/{v2Doc=**} {
+      allow read, write: if v2Collection.matches('v2_.+') && false;
     }
 
 
